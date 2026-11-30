@@ -3,10 +3,12 @@
 import React, { useState, useEffect } from 'react';
 import { Clock, AlertTriangle, ChevronRight } from 'lucide-react';
 import { api } from '@/lib/api';
+import { useTranslation } from '@/i18n';
 
 export default function ExpiryAlertList() {
   const [expiryAlerts, setExpiryAlerts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const { t } = useTranslation();
 
   useEffect(() => {
     loadExpiryAlerts();
@@ -29,20 +31,20 @@ export default function ExpiryAlertList() {
         <div>
           <h3 className="text-base font-semibold text-slate-800 flex items-center gap-2">
             <AlertTriangle size={15} className="text-amber-500" />
-            Low Stock Alerts
+            {t('dashboard.expiryAlerts.title')}
           </h3>
-          <p className="text-xs text-slate-400 mt-0.5">Medicines with stock below 100 units</p>
+          <p className="text-xs text-slate-400 mt-0.5">{t('dashboard.expiryAlerts.subtitle')}</p>
         </div>
         <span className="badge badge-low-stock">{expiryAlerts?.length}</span>
       </div>
       <ul className="divide-y divide-slate-50 max-h-[340px] overflow-y-auto scrollbar-thin">
         {loading ? (
           <li className="px-5 py-8 text-center text-xs text-slate-400">
-            Loading stock alerts...
+            {t('dashboard.expiryAlerts.loading')}
           </li>
         ) : expiryAlerts.length === 0 ? (
           <li className="px-5 py-8 text-center text-xs text-slate-400">
-            No low stock items found
+            {t('dashboard.expiryAlerts.noData')}
           </li>
         ) : (
           expiryAlerts?.map((alert) => {
@@ -64,7 +66,7 @@ export default function ExpiryAlertList() {
                   />
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-slate-800 truncate">{alert?.medicineName}</p>
-                    <p className="text-xs text-slate-400 mt-0.5">{alert?.category || 'General'}</p>
+                    <p className="text-xs text-slate-400 mt-0.5">{alert?.category || t('dashboard.expiryAlerts.generalCategory')}</p>
                     <div className="flex items-center gap-3 mt-1.5">
                       <div className="flex items-center gap-1 text-xs">
                         <AlertTriangle size={11} className={
@@ -76,15 +78,15 @@ export default function ExpiryAlertList() {
                               : severity === 'warning' ? 'text-amber-600' : 'text-slate-500'
                           }`}
                         >
-                          {alert?.stockQty} units
+                          {t('dashboard.expiryAlerts.unitsCount', { count: alert?.stockQty })}
                         </span>
                       </div>
                       <span className="text-xs text-slate-400">
-                        Reorder: {alert?.reorderLevel}
+                        {t('dashboard.expiryAlerts.reorderLevel', { count: alert?.reorderLevel })}
                       </span>
                       {alert?.expiryDate && (
                         <span className="text-xs text-slate-400">
-                          Exp: {alert?.expiryDate}
+                          {t('dashboard.expiryAlerts.expPrefix', { date: alert?.expiryDate })}
                         </span>
                       )}
                     </div>
@@ -101,7 +103,7 @@ export default function ExpiryAlertList() {
       </ul>
       <div className="px-5 py-3 border-t border-slate-100 bg-slate-50/50">
         <button className="text-xs text-teal-600 font-medium hover:text-teal-700 transition-colors w-full text-center">
-          View all low stock items →
+          {t('dashboard.expiryAlerts.viewAllLowStock')}
         </button>
       </div>
     </div>

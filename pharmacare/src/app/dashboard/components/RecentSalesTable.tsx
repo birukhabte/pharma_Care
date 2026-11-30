@@ -3,7 +3,9 @@
 import React, { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
+import TablePagination from '@/components/ui/TablePagination';
 import { ExternalLink, Receipt, Loader2 } from 'lucide-react';
+import { useTranslation } from '@/i18n';
 
 const recentSales = [
   {
@@ -94,6 +96,9 @@ export default function RecentSalesTable() {
   const [hoveredRow, setHoveredRow] = useState<string | null>(null);
   const [sales, setSales] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const { t } = useTranslation();
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 5;
 
   useEffect(() => {
     loadSales();
@@ -114,7 +119,7 @@ export default function RecentSalesTable() {
         prescriptionNo: null,
       })));
     } catch (error: any) {
-      toast.error('Failed to load recent sales');
+      toast.error(t('dashboard.recentSales.loadFailed'));
       setSales(recentSales);
     } finally {
       setLoading(false);
@@ -126,8 +131,8 @@ export default function RecentSalesTable() {
       <div className="bg-white rounded-xl border border-slate-200 shadow-card overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
           <div>
-            <h3 className="text-base font-semibold text-slate-800">Recent Sales</h3>
-            <p className="text-xs text-slate-400 mt-0.5">Today&apos;s counter transactions</p>
+            <h3 className="text-base font-semibold text-slate-800">{t('dashboard.recentSales.title')}</h3>
+            <p className="text-xs text-slate-400 mt-0.5">{t('dashboard.recentSales.subtitle')}</p>
           </div>
         </div>
         <div className="flex items-center justify-center h-64">
@@ -141,11 +146,11 @@ export default function RecentSalesTable() {
     <div className="bg-white rounded-xl border border-slate-200 shadow-card overflow-hidden">
       <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
         <div>
-          <h3 className="text-base font-semibold text-slate-800">Recent Sales</h3>
-          <p className="text-xs text-slate-400 mt-0.5">Today&apos;s counter transactions</p>
+          <h3 className="text-base font-semibold text-slate-800">{t('dashboard.recentSales.title')}</h3>
+          <p className="text-xs text-slate-400 mt-0.5">{t('dashboard.recentSales.subtitle')}</p>
         </div>
         <button className="flex items-center gap-1.5 text-xs text-teal-600 font-medium hover:text-teal-700 transition-colors">
-          View all
+          {t('dashboard.recentSales.viewAll')}
           <ExternalLink size={12} />
         </button>
       </div>
@@ -154,18 +159,20 @@ export default function RecentSalesTable() {
         <table className="w-full min-w-[640px]">
           <thead className="bg-slate-50 border-b border-slate-100">
             <tr>
-              <th className="table-header">Invoice</th>
-              <th className="table-header">Customer</th>
-              <th className="table-header">Items</th>
-              <th className="table-header">Amount</th>
-              <th className="table-header">Payment</th>
-              <th className="table-header">Status</th>
-              <th className="table-header">Time</th>
+              <th className="table-header">{t('dashboard.recentSales.invoice')}</th>
+              <th className="table-header">{t('dashboard.recentSales.customer')}</th>
+              <th className="table-header">{t('dashboard.recentSales.items')}</th>
+              <th className="table-header">{t('dashboard.recentSales.amount')}</th>
+              <th className="table-header">{t('dashboard.recentSales.payment')}</th>
+              <th className="table-header">{t('dashboard.recentSales.status')}</th>
+              <th className="table-header">{t('dashboard.recentSales.time')}</th>
               <th className="table-header w-10"></th>
             </tr>
           </thead>
           <tbody>
-            {sales.map((sale) => (
+            {sales
+              .slice((currentPage - 1) * pageSize, currentPage * pageSize)
+              .map((sale) => (
               <tr
                 key={sale.id}
                 className="table-row cursor-pointer"
@@ -189,7 +196,7 @@ export default function RecentSalesTable() {
                 </td>
                 <td className="table-cell">
                   <span className="font-mono font-semibold text-slate-800 tabular-nums">
-                    Br {sale.amount.toFixed(2)}
+                    {t('common.currency')} {sale.amount.toFixed(2)}
                   </span>
                 </td>
                 <td className="table-cell">
@@ -199,7 +206,7 @@ export default function RecentSalesTable() {
                 </td>
                 <td className="table-cell">
                   <span className={statusBadge[sale.status]}>
-                    {sale.status === 'completed' ? 'Paid' : sale.status === 'refunded' ? 'Refunded' : 'Pending'}
+                    {sale.status === 'completed' ? t('dashboard.recentSales.paid') : sale.status === 'refunded' ? t('dashboard.recentSales.refunded') : t('dashboard.recentSales.pending')}
                   </span>
                 </td>
                 <td className="table-cell font-mono text-slate-500">{sale.time}</td>
@@ -209,7 +216,7 @@ export default function RecentSalesTable() {
                       hoveredRow === sale.id
                         ? 'bg-teal-50 text-teal-600' :'text-transparent'
                     }`}
-                    title="View invoice"
+                    title={t('dashboard.recentSales.viewInvoice')}
                   >
                     <ExternalLink size={13} />
                   </button>
@@ -222,12 +229,20 @@ export default function RecentSalesTable() {
 
       <div className="px-5 py-3 border-t border-slate-100 flex items-center justify-between bg-slate-50/50">
         <p className="text-xs text-slate-500">
-          Showing {sales.length} recent transactions
+          {t('dashboard.recentSales.showingCount', { count: sales.length })}
         </p>
         <p className="text-xs font-semibold text-slate-700 font-mono tabular-nums">
-          Total: Br {sales.reduce((sum, s) => sum + s.amount, 0).toFixed(2)}
+          {t('dashboard.recentSales.totalLabel', { amount: sales.reduce((sum, s) => sum + s.amount, 0).toFixed(2) })}
         </p>
       </div>
+      {sales.length > 0 && (
+        <TablePagination
+          currentPage={currentPage}
+          totalItems={sales.length}
+          pageSize={pageSize}
+          onPageChange={setCurrentPage}
+        />
+      )}
     </div>
   );
 }

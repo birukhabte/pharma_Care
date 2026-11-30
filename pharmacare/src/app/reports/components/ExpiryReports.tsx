@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import TablePagination from '@/components/ui/TablePagination';
 import {
   Clock,
   AlertTriangle,
@@ -117,6 +118,12 @@ export default function ExpiryReports() {
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterCategory, setFilterCategory] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'expiry' | 'value' | 'quantity'>('expiry');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filterStatus, filterCategory, sortBy]);
 
   const expiryStats = useMemo(() => {
     const expired = MOCK_EXPIRY_ITEMS.filter(item => item.status === 'expired');
@@ -328,7 +335,9 @@ export default function ExpiryReports() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
-              {filteredItems.map((item) => (
+              {filteredItems
+                .slice((currentPage - 1) * pageSize, currentPage * pageSize)
+                .map((item) => (
                 <tr key={item.id} className="hover:bg-slate-50">
                   <td className="px-6 py-4">
                     <div>
@@ -399,6 +408,18 @@ export default function ExpiryReports() {
             </tbody>
           </table>
         </div>
+        {filteredItems.length > 0 && (
+          <TablePagination
+            currentPage={currentPage}
+            totalItems={filteredItems.length}
+            pageSize={pageSize}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setCurrentPage(1);
+            }}
+          />
+        )}
       </div>
 
       {/* Batch Tracking */}

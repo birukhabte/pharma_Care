@@ -12,6 +12,7 @@ import {
   Cell,
 } from 'recharts';
 import { api } from '@/lib/api';
+import { useTranslation } from '@/i18n';
 
 interface CustomTooltipProps {
   active?: boolean;
@@ -20,12 +21,13 @@ interface CustomTooltipProps {
 }
 
 function CustomTooltip({ active, payload, label }: CustomTooltipProps) {
+  const { t } = useTranslation();
   if (!active || !payload || payload.length === 0) return null;
   return (
     <div className="bg-white border border-slate-200 rounded-xl shadow-modal p-3">
       <p className="text-xs font-semibold text-slate-700">{label}</p>
       <p className="text-sm font-bold text-teal-700 font-mono tabular-nums mt-1">
-        {payload[0].value} units sold
+        {t('dashboard.topMedicines.unitsSold', { count: payload[0].value })}
       </p>
     </div>
   );
@@ -34,6 +36,7 @@ function CustomTooltip({ active, payload, label }: CustomTooltipProps) {
 export default function TopMedicinesChart() {
   const [topMedicines, setTopMedicines] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const { t } = useTranslation();
 
   useEffect(() => {
     loadTopMedicines();
@@ -54,17 +57,17 @@ export default function TopMedicinesChart() {
   return (
     <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-card h-full">
       <div className="mb-5">
-        <h3 className="text-base font-semibold text-slate-800">Top Medicines by Volume</h3>
-        <p className="text-xs text-slate-400 mt-0.5">Units dispensed this month</p>
+        <h3 className="text-base font-semibold text-slate-800">{t('dashboard.topMedicines.title')}</h3>
+        <p className="text-xs text-slate-400 mt-0.5">{t('dashboard.topMedicines.subtitle')}</p>
       </div>
 
       {loading ? (
         <div className="h-[220px] flex items-center justify-center text-xs text-slate-400">
-          Loading top medicines...
+          {t('dashboard.topMedicines.loading')}
         </div>
       ) : topMedicines.length === 0 ? (
         <div className="h-[220px] flex items-center justify-center text-xs text-slate-400">
-          No medicine sales data available
+          {t('dashboard.topMedicines.noData')}
         </div>
       ) : (
         <ResponsiveContainer width="100%" height={220}>

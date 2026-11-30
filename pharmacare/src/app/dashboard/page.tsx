@@ -58,7 +58,7 @@ export default function DashboardPage() {
         {/* Welcome Banner Card */}
         <div 
           className="rounded-[40px] p-6 shadow-lg min-h-[180px]"
-          style={{ background: 'linear-gradient(135deg, rgb(9, 150, 33) 0%, #0d2b36 100%)' }}
+          style={{ background: 'linear-gradient(135deg, #0066CC 0%, #003d7a 100%)' }}
         >
           <div className="flex items-start justify-between gap-6">
             {/* Left side - Welcome text */}
@@ -92,8 +92,8 @@ export default function DashboardPage() {
                   {/* Bottle body */}
                   <rect x="18" y="18" width="28" height="38" rx="2" />
                   {/* Medical cross */}
-                  <rect x="29" y="28" width="6" height="18" fill="#16a34a" />
-                  <rect x="23" y="34" width="18" height="6" fill="#16a34a" />
+                  <rect x="29" y="28" width="6" height="18" fill="#0066CC" />
+                  <rect x="23" y="34" width="18" height="6" fill="#0066CC" />
                 </svg>
               </div>
             </div>

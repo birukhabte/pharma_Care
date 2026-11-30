@@ -64,20 +64,20 @@ body {
    HEADER & BANNER STYLES
    ======================================== */
 .header {
-	background: linear-gradient(90deg, #16a34a, #15803d);
+	background: linear-gradient(90deg, #0066CC, #004C99);
 	color: white;
 	padding: 16px 24px;
 	border-radius: 12px;
-	box-shadow: 0 4px 12px rgba(22, 163, 74, 0.2);
+	box-shadow: 0 4px 12px rgba(0, 102, 204, 0.2);
 }
 
-/* Green gradient banner */
+/* Brand gradient banner */
 .welcome-banner {
-	background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+	background: linear-gradient(135deg, #0066CC 0%, #00448A 100%);
 	border-radius: 20px;
 	padding: 32px;
 	color: white;
-	box-shadow: 0 4px 16px rgba(22, 163, 74, 0.2);
+	box-shadow: 0 4px 16px rgba(0, 102, 204, 0.2);
 }
 
 /* Highlight card (Revenue) */
@@ -173,7 +173,7 @@ button {
 }
 
 .btn-primary {
-	background: #16a34a;
+	background: #0066CC;
 	color: white;
 	padding: 10px 16px;
 	border-radius: 8px;
@@ -184,12 +184,12 @@ button {
 }
 
 .btn-primary:hover {
-	background: #15803d;
-	box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3);
+	background: #0055AD;
+	box-shadow: 0 4px 12px rgba(0, 102, 204, 0.3);
 }
 
 .btn-primary:active {
-	background: #166534;
+	background: #00448A;
 }
 
 .btn-primary:disabled {
@@ -209,9 +209,9 @@ button {
 }
 
 .btn-secondary:hover {
-	background: #dcfce7;
-	color: #166534;
-	border-color: #16a34a;
+	background: #dbeafe;
+	color: #00448A;
+	border-color: #0066CC;
 }
 
 /* ========================================
@@ -379,12 +379,12 @@ tr:hover td {
 }
 
 .sidebar-item.active {
-	background: #16a34a;
+	background: #0066CC;
 	color: white;
 }
 
 .sidebar-item.active:hover {
-	background: #15803d;
+	background: #0055AD;
 }
 
 .sidebar-nav-item {
@@ -409,12 +409,12 @@ tr:hover td {
 }
 
 .sidebar-nav-item-active {
-	background: #16a34a !important;
+	background: #0066CC !important;
 	color: white !important;
 }
 
 .sidebar-nav-item-active:hover {
-	background: #15803d !important;
+	background: #0055AD !important;
 }
 
 .sidebar-nav-item-active span {

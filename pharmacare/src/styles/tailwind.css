@@ -40,7 +40,7 @@
 	.form-input:focus {
 		outline: none;
 		border-color: transparent;
-		box-shadow: 0 0 0 2px rgb(20 184 166);
+		box-shadow: 0 0 0 2px #0066CC;
 	}
 
 	.form-input-error {
@@ -76,12 +76,12 @@
 	}
 
 	.sidebar-nav-item-active {
-		background-color: #16a34a !important;
+		background-color: #0066CC !important;
 		color: white !important;
 	}
 
 	.sidebar-nav-item-active:hover {
-		background-color: #15803d !important;
+		background-color: #0055AD !important;
 	}
 
 	.sidebar-nav-item-inactive {

@@ -162,7 +162,7 @@ const Topbar = memo(function Topbar({ onMobileMenuToggle, mobileMenuOpen }: Topb
   return (
     <header 
       className="h-auto rounded-[20px] flex items-center px-4 lg:px-6 gap-4 sticky top-0 z-20 py-4 ml-4 lg:ml-6"
-      style={{ background: 'linear-gradient(135deg, rgb(9, 150, 33) 0%, #0d2b36 100%)' }}
+      style={{ background: 'linear-gradient(135deg, #0066CC 0%, #003d7a 100%)' }}
     >
       {/* Mobile menu toggle */}
       <button
@@ -189,7 +189,7 @@ const Topbar = memo(function Topbar({ onMobileMenuToggle, mobileMenuOpen }: Topb
             type="text"
             placeholder="Search medicines, employees..."
             className="w-full pl-9 pr-4 py-2 text-sm border-none rounded-lg focus:outline-none focus:ring-2 focus:ring-white/30 transition-all text-white placeholder:text-white/70"
-            style={{ background: 'linear-gradient(135deg, rgb(9, 150, 33) 0%, #0d2b36 100%)' }}
+            style={{ background: 'linear-gradient(135deg, #0066CC 0%, #003d7a 100%)' }}
           />
           <kbd className="absolute right-3 top-1/2 -translate-y-1/2 hidden sm:flex items-center gap-1 text-xs text-white/80 bg-emerald-900/50 px-1.5 py-0.5 rounded">
             ⌘K

@@ -603,7 +603,7 @@ export default function MedicineTable() {
               value={search}
               onChange={(e) => { setSearch(e.target.value); setCurrentPage(1); }}
               className="pl-9 py-2 text-sm w-full rounded-lg border-none text-white placeholder:text-white/70 focus:outline-none focus:ring-2 focus:ring-green-700"
-              style={{ background: 'linear-gradient(135deg, rgb(9, 150, 33) 0%, #0d2b36 100%)' }}
+              style={{ background: 'linear-gradient(135deg, #0066CC 0%, #003d7a 100%)' }}
             />
           </div>
 

@@ -198,7 +198,7 @@ const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
       >
         <AppLogo size={32} />
         {!collapsed && (
-          <span className="font-semibold text-green-600 text-base tracking-tight truncate">
+          <span className="font-semibold text-[#0066CC] text-base tracking-tight truncate">
             PharmaCare
           </span>
         )}
@@ -210,7 +210,7 @@ const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
         {!collapsed && (
           <div className="px-3 mb-4 mt-1">
             <span 
-              className="inline-block text-xs font-medium text-green-600 border border-green-600 px-3 py-1.5 uppercase tracking-wider"
+              className="inline-block text-xs font-medium text-[#0066CC] border border-[#0066CC] px-3 py-1.5 uppercase tracking-wider"
               style={{ borderRadius: '8px', fontWeight: 500 }}
             >
               Ethiopian Pharmacy
@@ -227,7 +227,7 @@ const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
                     className={`sidebar-nav-item ${
                       isActive ? 'sidebar-nav-item-active' : 'sidebar-nav-item-inactive'
                     } ${collapsed ? 'justify-center px-2' : ''}`}
-                    style={isActive ? { backgroundColor: '#16a34a', color: 'white' } : {}}
+                    style={isActive ? { backgroundColor: '#0066CC', color: 'white' } : {}}
                   >
                     <span className={isActive ? 'text-white' : 'text-black'}>
                       {item.icon}
@@ -267,7 +267,7 @@ const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
                     className={`sidebar-nav-item ${
                       isActive ? 'sidebar-nav-item-active' : 'sidebar-nav-item-inactive'
                     } ${collapsed ? 'justify-center px-2' : ''}`}
-                    style={isActive ? { backgroundColor: '#16a34a', color: 'white' } : {}}
+                    style={isActive ? { backgroundColor: '#0066CC', color: 'white' } : {}}
                   >
                     <span className={isActive ? 'text-white' : 'text-slate-400'}>
                       {item.icon}
@@ -297,7 +297,7 @@ const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
                     className={`sidebar-nav-item ${
                       isActive ? 'sidebar-nav-item-active' : 'sidebar-nav-item-inactive'
                     } ${collapsed ? 'justify-center px-2' : ''}`}
-                    style={isActive ? { backgroundColor: '#16a34a', color: 'white' } : {}}
+                    style={isActive ? { backgroundColor: '#0066CC', color: 'white' } : {}}
                   >
                     <span className={isActive ? 'text-white' : 'text-slate-400'}>
                       {item.icon}

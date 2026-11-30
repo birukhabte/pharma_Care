@@ -28,6 +28,7 @@ body {
 	padding: 20px;
 	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
 	transition: all 0.2s ease;
+	cursor: pointer;
 }
 
 .card:hover {
@@ -42,6 +43,7 @@ body {
 	padding: 20px;
 	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
 	transition: all 0.2s ease;
+	cursor: pointer;
 }
 
 .metric-card:hover {
@@ -58,6 +60,7 @@ body {
 	justify-content: space-between;
 	align-items: center;
 	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+	cursor: pointer;
 }
 
 /* ========================================
@@ -170,6 +173,11 @@ input, textarea, select {
 button {
 	border-radius: 8px;
 	transition: all 0.2s ease;
+	cursor: pointer;
+}
+
+button:disabled {
+	cursor: not-allowed;
 }
 
 .btn-primary {

@@ -4,8 +4,9 @@ import React, { useState, useEffect, memo } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import AppLogo from '@/components/ui/AppLogo';
-import { getUserRole, canRead, ROLE_LABELS } from '@/lib/permissions';
+import { getUserRole, canRead } from '@/lib/permissions';
 import { api } from '@/lib/api';
+import { useTranslation } from '@/i18n';
 import { LayoutDashboard, Pill, ShoppingCart, BarChart3, Package, Users, Settings, ChevronLeft, ChevronRight, LogOut, Truck, ClipboardList, UserCog, Bell } from 'lucide-react';
 
 interface NavItem {
@@ -22,7 +23,7 @@ interface NavItem {
 const navItems: NavItem[] = [
   {
     id: 'nav-dashboard',
-    label: 'Dashboard',
+    label: 'nav.dashboard',
     href: '/dashboard',
     icon: <LayoutDashboard size={22} strokeWidth={2.5} />,
     group: 'main',
@@ -30,7 +31,7 @@ const navItems: NavItem[] = [
   },
   {
     id: 'nav-sales',
-    label: 'Sales / POS',
+    label: 'nav.sales',
     href: '/sales',
     icon: <ShoppingCart size={22} strokeWidth={2.5} />,
     group: 'main',
@@ -39,7 +40,7 @@ const navItems: NavItem[] = [
   },
   {
     id: 'nav-inventory',
-    label: 'Inventory',
+    label: 'nav.inventory',
     href: '/inventory',
     icon: <Package size={22} strokeWidth={2.5} />,
     group: 'main',
@@ -48,7 +49,7 @@ const navItems: NavItem[] = [
   },
   {
     id: 'nav-suppliers',
-    label: 'Suppliers',
+    label: 'nav.suppliers',
     href: '/suppliers',
     icon: <Truck size={22} strokeWidth={2.5} />,
     group: 'main',
@@ -57,7 +58,7 @@ const navItems: NavItem[] = [
   },
   {
     id: 'nav-prescriptions',
-    label: 'Prescriptions',
+    label: 'nav.prescriptions',
     href: '/prescriptions',
     icon: <ClipboardList size={22} strokeWidth={2.5} />,
     badge: 3,
@@ -67,7 +68,7 @@ const navItems: NavItem[] = [
   },
   {
     id: 'nav-notifications',
-    label: 'Notifications',
+    label: 'nav.notifications',
     href: '/notifications',
     icon: <Bell size={22} strokeWidth={2.5} />,
     group: 'main',
@@ -75,7 +76,7 @@ const navItems: NavItem[] = [
   },
   {
     id: 'nav-reports',
-    label: 'Reports',
+    label: 'nav.reports',
     href: '/reports',
     icon: <BarChart3 size={22} strokeWidth={2.5} />,
     group: 'analytics',
@@ -83,7 +84,7 @@ const navItems: NavItem[] = [
   },
   {
     id: 'nav-users',
-    label: 'User Management',
+    label: 'nav.users',
     href: '/users',
     icon: <UserCog size={22} strokeWidth={2.5} />,
     group: 'system',
@@ -92,7 +93,7 @@ const navItems: NavItem[] = [
   },
   {
     id: 'nav-settings',
-    label: 'Settings',
+    label: 'nav.settings',
     href: '/settings',
     icon: <Settings size={22} strokeWidth={2.5} />,
     group: 'system',
@@ -109,6 +110,7 @@ interface SidebarProps {
 const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const { t } = useTranslation();
   const [userRole, setUserRole] = useState<string | null>(null);
   const [userName, setUserName] = useState('User');
   const [userInitials, setUserInitials] = useState('U');
@@ -199,7 +201,7 @@ const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
         <AppLogo size={32} />
         {!collapsed && (
           <span className="font-semibold text-[#0066CC] text-base tracking-tight truncate">
-            PharmaCare
+            {t('appName')}
           </span>
         )}
       </div>
@@ -213,16 +215,17 @@ const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
               className="inline-block text-xs font-medium text-[#0066CC] border border-[#0066CC] px-3 py-1.5 uppercase tracking-wider"
               style={{ borderRadius: '8px', fontWeight: 500 }}
             >
-              Ethiopian Pharmacy
+              {t('tagline')}
             </span>
           </div>
         )}
         <ul className="space-y-2 mb-4">
           {groupedItems.main.map((item) => {
             const isActive = pathname === item.href;
+            const label = t(item.label);
             return (
               <li key={item.id}>
-                <Link href={item.href} title={collapsed ? item.label : undefined}>
+                <Link href={item.href} title={collapsed ? label : undefined}>
                   <span
                     className={`sidebar-nav-item ${
                       isActive ? 'sidebar-nav-item-active' : 'sidebar-nav-item-inactive'
@@ -233,7 +236,7 @@ const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
                       {item.icon}
                     </span>
                     {!collapsed && (
-                      <span className="flex-1 truncate">{item.label}</span>
+                      <span className="flex-1 truncate">{label}</span>
                     )}
                     {!collapsed && item.badge !== undefined && (
                       <span className="ml-auto bg-teal-100 text-teal-700 text-xs font-semibold px-1.5 py-0.5 rounded-full min-w-[20px] text-center">
@@ -253,16 +256,17 @@ const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
         {/* Analytics */}
         {!collapsed && (
           <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider px-3 mb-2">
-            Analytics
+            {t('nav.analytics')}
           </p>
         )}
         {collapsed && <div className="my-2 mx-2" />}
         <ul className="space-y-2 mb-4">
           {groupedItems.analytics.map((item) => {
             const isActive = pathname === item.href;
+            const label = t(item.label);
             return (
               <li key={item.id}>
-                <Link href={item.href} title={collapsed ? item.label : undefined}>
+                <Link href={item.href} title={collapsed ? label : undefined}>
                   <span
                     className={`sidebar-nav-item ${
                       isActive ? 'sidebar-nav-item-active' : 'sidebar-nav-item-inactive'
@@ -272,7 +276,7 @@ const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
                     <span className={isActive ? 'text-white' : 'text-slate-400'}>
                       {item.icon}
                     </span>
-                    {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
+                    {!collapsed && <span className="flex-1 truncate">{label}</span>}
                   </span>
                 </Link>
               </li>
@@ -283,16 +287,17 @@ const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
         {/* System */}
         {!collapsed && (
           <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider px-3 mb-2">
-            System
+            {t('nav.system')}
           </p>
         )}
         {collapsed && <div className="my-2 mx-2" />}
         <ul className="space-y-2">
           {groupedItems.system.map((item) => {
             const isActive = pathname === item.href;
+            const label = t(item.label);
             return (
               <li key={item.id}>
-                <Link href={item.href} title={collapsed ? item.label : undefined}>
+                <Link href={item.href} title={collapsed ? label : undefined}>
                   <span
                     className={`sidebar-nav-item ${
                       isActive ? 'sidebar-nav-item-active' : 'sidebar-nav-item-inactive'
@@ -302,7 +307,7 @@ const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
                     <span className={isActive ? 'text-white' : 'text-slate-400'}>
                       {item.icon}
                     </span>
-                    {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
+                    {!collapsed && <span className="flex-1 truncate">{label}</span>}
                   </span>
                 </Link>
               </li>
@@ -325,7 +330,7 @@ const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-slate-800 truncate">{userName}</p>
                 <p className="text-xs text-slate-400 truncate">
-                  {userRole ? ROLE_LABELS[userRole as keyof typeof ROLE_LABELS] : 'User'}
+                  {userRole ? t(`roles.${userRole}`) : t('roles.user')}
                 </p>
               </div>
               <LogOut
@@ -337,7 +342,7 @@ const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
             <div 
               onClick={handleLogout}
               className="flex justify-center py-2" 
-              title={`${userName} — ${userRole ? ROLE_LABELS[userRole as keyof typeof ROLE_LABELS] : 'User'}`}
+              title={`${userName} — ${userRole ? t(`roles.${userRole}`) : t('roles.user')}`}
             >
               <div className="w-8 h-8 rounded-full bg-teal-100 flex items-center justify-center cursor-pointer hover:bg-teal-200 transition-colors">
                 <span className="text-sm font-semibold text-teal-700">{userInitials}</span>
@@ -351,7 +356,7 @@ const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
       <button
         onClick={onToggle}
         className="absolute -right-3 top-20 w-6 h-6 bg-white border border-slate-200 rounded-full flex items-center justify-center shadow-sm hover:bg-teal-50 hover:border-teal-300 transition-all duration-150 z-10"
-        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        aria-label={collapsed ? t('topbar.expandSidebar') : t('topbar.collapseSidebar')}
       >
         {collapsed ? (
           <ChevronRight size={12} className="text-slate-500" />

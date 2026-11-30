@@ -6,11 +6,18 @@ class ApiClient {
     return token ? { Authorization: `Bearer ${token}` } : {};
   }
 
+  private getLanguageHeader(): Record<string, string> {
+    if (typeof window === 'undefined') return { 'Accept-Language': 'en' };
+    const lang = localStorage.getItem('pharmacare_language') || 'en';
+    return { 'Accept-Language': lang };
+  }
+
   async request(endpoint: string, options: RequestInit = {}) {
     const url = `${API_BASE_URL}${endpoint}`;
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       ...this.getAuthHeader(),
+      ...this.getLanguageHeader(),
       ...(options.headers as Record<string, string>),
     };
 
@@ -19,7 +26,7 @@ class ApiClient {
 
       if (!response.ok) {
         const error = await response.json().catch(() => ({ error: 'Request failed' }));
-        throw new Error(error.error || `HTTP ${response.status}`);
+        throw new Error(error.error || error.message || `HTTP ${response.status}`);
       }
 
       return response.json();

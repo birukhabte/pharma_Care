@@ -5,10 +5,24 @@
 	body {
 		padding: 0;
 		margin: 0;
+		font-family: 'DM Sans', 'Noto Sans Ethiopic', system-ui, -apple-system, sans-serif;
 	}
 
 	* {
 		box-sizing: border-box;
+	}
+
+	button:not(:disabled),
+	[role="button"]:not([aria-disabled="true"]),
+	a[href],
+	select:not(:disabled),
+	summary {
+		cursor: pointer;
+	}
+
+	button:disabled,
+	[aria-disabled="true"] {
+		cursor: not-allowed;
 	}
 }
 

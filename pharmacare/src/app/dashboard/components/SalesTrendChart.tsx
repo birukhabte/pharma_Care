@@ -12,6 +12,12 @@ import {
 } from 'recharts';
 import { api } from '@/lib/api';
 
+interface TrendPoint {
+  day: string;
+  revenue: number;
+  transactions?: number;
+}
+
 interface CustomTooltipProps {
   active?: boolean;
   payload?: Array<{ value: number; name: string }>;
@@ -21,13 +27,13 @@ interface CustomTooltipProps {
 function CustomTooltip({ active, payload, label }: CustomTooltipProps) {
   if (!active || !payload || payload.length === 0) return null;
   return (
-    <div className="bg-white border border-slate-200 rounded-xl shadow-modal p-3 min-w-[140px]">
-      <p className="text-xs font-semibold text-slate-600 mb-2">{label}</p>
+    <div className="bg-white border border-slate-200 rounded-xl shadow-lg p-3 min-w-[150px]">
+      <p className="text-xs font-semibold text-slate-600 mb-1.5">{label}</p>
       {payload.map((p, i) => (
         <div key={`tooltip-item-${i}`} className="flex items-center justify-between gap-4">
-          <span className="text-xs text-slate-500 capitalize">{p.name === 'revenue' ? 'Revenue' : 'Rx Count'}</span>
-          <span className="text-xs font-bold text-slate-800 font-mono tabular-nums">
-            {p.name === 'revenue' ? `${p.value.toLocaleString()}` : p.value}
+          <span className="text-xs text-slate-500">Revenue</span>
+          <span className="text-xs font-bold text-[#0066CC] font-mono tabular-nums">
+            {Number(p.value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB
           </span>
         </div>
       ))}
@@ -37,7 +43,7 @@ function CustomTooltip({ active, payload, label }: CustomTooltipProps) {
 
 export default function SalesTrendChart() {
   const [range, setRange] = useState<'7d' | '30d'>('7d');
-  const [data, setData] = useState<any[]>([]);
+  const [data, setData] = useState<TrendPoint[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -47,83 +53,121 @@ export default function SalesTrendChart() {
   const loadSalesTrend = async () => {
     setLoading(true);
     try {
-      const response = await api.getSalesTrend();
-      const trendData = response.trend || response || [];
-      setData(trendData);
-    } catch (error) {
-      console.error('Failed to load sales trend:', error);
-      setData([]);
+      const days = range === '7d' ? 7 : 30;
+      const endDate = new Date();
+      const startDate = new Date();
+      startDate.setDate(endDate.getDate() - (days - 1));
+
+      const response = await api.getSalesAnalytics({
+        startDate: startDate.toISOString().split('T')[0],
+        endDate: endDate.toISOString().split('T')[0],
+        groupBy: 'day',
+      });
+
+      const salesData = response?.salesData || [];
+      const formatted: TrendPoint[] = salesData.map((d: { date: string; revenue: number; transactions?: number }) => {
+        const dt = new Date(d.date);
+        const label = dt.toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+        });
+        return {
+          day: label,
+          revenue: Number(d.revenue) || 0,
+          transactions: d.transactions || 0,
+        };
+      });
+      setData(formatted);
+    } catch {
+      try {
+        const fallback = await api.getSalesTrend();
+        const trendData = fallback.trend || fallback || [];
+        setData(trendData);
+      } catch (err) {
+        console.error('Failed to load revenue trend:', err);
+        setData([]);
+      }
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-card">
-      <div className="flex items-center justify-between mb-5">
+    <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-card h-full flex flex-col">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <div>
-          <h3 className="text-base font-semibold text-slate-800">Sales Revenue Trend</h3>
-          <p className="text-xs text-slate-400 mt-0.5">Daily counter + delivery revenue</p>
+          <h3 className="text-base font-semibold text-slate-900">Revenue Trend (ETB)</h3>
+          <p className="text-xs text-slate-400 mt-0.5">
+            {range === '7d' ? 'Last 7 days revenue performance' : 'Last 30 days revenue performance'}
+          </p>
         </div>
         <div className="flex bg-slate-100 p-0.5 rounded-lg gap-0.5">
-          {(['7d', '30d'] as const).map((r) => (
+          {([
+            { id: '7d', label: 'Weekly' },
+            { id: '30d', label: 'Monthly' },
+          ] as const).map((r) => (
             <button
-              key={`range-${r}`}
-              onClick={() => setRange(r)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-150 ${
-                range === r
-                  ? 'bg-white text-teal-700 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-700'
+              key={`range-${r.id}`}
+              type="button"
+              onClick={() => setRange(r.id)}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-150 cursor-pointer ${
+                range === r.id
+                  ? 'bg-[#0066CC] text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              {r === '7d' ? 'Last 7 days' : 'Last 30 days'}
+              {r.label}
             </button>
           ))}
         </div>
       </div>
 
       {loading ? (
-        <div className="h-[220px] flex items-center justify-center text-xs text-slate-400">
-          Loading sales trend...
+        <div className="h-[260px] flex items-center justify-center text-xs text-slate-400">
+          Loading revenue trend...
         </div>
       ) : data.length === 0 ? (
-        <div className="h-[220px] flex items-center justify-center text-xs text-slate-400">
-          No sales data available
+        <div className="h-[260px] flex items-center justify-center text-xs text-slate-400">
+          No revenue data available
         </div>
       ) : (
-        <ResponsiveContainer width="100%" height={220}>
-          <AreaChart data={data} margin={{ top: 4, right: 4, left: -16, bottom: 0 }}>
-            <defs>
-              <linearGradient id="revenueGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="hsl(173, 83%, 26%)" stopOpacity={0.18} />
-                <stop offset="95%" stopColor="hsl(173, 83%, 26%)" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(220, 13%, 90%)" vertical={false} />
-            <XAxis
-              dataKey="day"
-              tick={{ fontSize: 11, fill: 'hsl(220, 9%, 52%)' }}
-              axisLine={false}
-              tickLine={false}
-            />
-            <YAxis
-              tick={{ fontSize: 11, fill: 'hsl(220, 9%, 52%)' }}
-              axisLine={false}
-              tickLine={false}
-              tickFormatter={(v) => `${(v / 1000).toFixed(1)}k`}
-            />
-            <Tooltip content={<CustomTooltip />} />
-            <Area
-              type="monotone"
-              dataKey="revenue"
-              stroke="hsl(173, 83%, 26%)"
-              strokeWidth={2}
-              fill="url(#revenueGradient)"
-              dot={false}
-              activeDot={{ r: 4, fill: 'hsl(173, 83%, 26%)', strokeWidth: 0 }}
-            />
-          </AreaChart>
-        </ResponsiveContainer>
+        <div className="flex-1 min-h-[260px]">
+          <ResponsiveContainer width="100%" height={260}>
+            <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+              <defs>
+                <linearGradient id="revenueGradientBlue" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#0066CC" stopOpacity={0.35} />
+                  <stop offset="95%" stopColor="#0066CC" stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+              <XAxis
+                dataKey="day"
+                tick={{ fontSize: 11, fill: '#64748b' }}
+                axisLine={false}
+                tickLine={false}
+                minTickGap={16}
+              />
+              <YAxis
+                tick={{ fontSize: 11, fill: '#64748b' }}
+                axisLine={false}
+                tickLine={false}
+                width={58}
+                tickFormatter={(v) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${v}`)}
+              />
+              <Tooltip content={<CustomTooltip />} />
+              <Area
+                type="monotone"
+                dataKey="revenue"
+                stroke="#0066CC"
+                strokeWidth={2.5}
+                fill="url(#revenueGradientBlue)"
+                dot={false}
+                activeDot={{ r: 5, fill: '#0066CC', stroke: '#ffffff', strokeWidth: 2 }}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
       )}
     </div>
   );

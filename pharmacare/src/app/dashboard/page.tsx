@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import AppLayout from '@/components/AppLayout';
 import DashboardMetrics from './components/DashboardMetrics';
-import RecentSalesTable from './components/RecentSalesTable';
+import SalesTrendChart from './components/SalesTrendChart';
 import ExpiryAlertList from './components/ExpiryAlertList';
 import { CheckCircle, Bell } from 'lucide-react';
 
@@ -103,11 +103,11 @@ export default function DashboardPage() {
         {/* KPI Bento Grid - Only for admin and pharmacist */}
         {canViewMetrics && <DashboardMetrics />}
 
-        {/* Bottom row: Recent sales + expiry alerts */}
+        {/* Bottom row: Revenue trend + expiry alerts */}
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
           {canViewSales && (
             <div className="xl:col-span-2">
-              <RecentSalesTable />
+              <SalesTrendChart />
             </div>
           )}
           {canViewInventory && (

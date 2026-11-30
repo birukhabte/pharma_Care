@@ -6,12 +6,14 @@ import DashboardMetrics from './components/DashboardMetrics';
 import SalesTrendChart from './components/SalesTrendChart';
 import ExpiryAlertList from './components/ExpiryAlertList';
 import { CheckCircle, Bell } from 'lucide-react';
+import { useTranslation } from '@/i18n';
 
 export default function DashboardPage() {
   const [currentDateTime, setCurrentDateTime] = useState('');
   const [mounted, setMounted] = useState(false);
   const [userName, setUserName] = useState('User');
   const [userRole, setUserRole] = useState('');
+  const { t, locale } = useTranslation();
 
   useEffect(() => {
     setMounted(true);
@@ -36,16 +38,16 @@ export default function DashboardPage() {
         hour: '2-digit',
         minute: '2-digit',
       };
-      const dateStr = now.toLocaleDateString('en-US', dateOptions);
-      const timeStr = now.toLocaleTimeString('en-US', timeOptions);
-      setCurrentDateTime(`${dateStr} · Last updated ${timeStr}`);
+      const dateStr = now.toLocaleDateString(locale === 'am' ? 'am-ET' : 'en-US', dateOptions);
+      const timeStr = now.toLocaleTimeString(locale === 'am' ? 'am-ET' : 'en-US', timeOptions);
+      setCurrentDateTime(t('dashboard.lastUpdated', { date: dateStr, time: timeStr }));
     };
 
     updateDateTime();
     const interval = setInterval(updateDateTime, 60000); // Update every minute
 
     return () => clearInterval(interval);
-  }, []);
+  }, [locale, t]);
 
   // Role-based access control
   const canViewSales = ['admin', 'pharmacist', 'cashier'].includes(userRole);
@@ -64,19 +66,19 @@ export default function DashboardPage() {
             {/* Left side - Welcome text */}
             <div className="flex-1">
               <h1 className="text-3xl font-bold text-white mb-2">
-                Welcome back, {userName}! 👋
+                {t('dashboard.welcomeBack', { name: userName })} 👋
               </h1>
               <p className="text-white text-base font-medium mb-4">
-                Here's what's happening with your pharmacy today
+                {t('dashboard.welcomeSubtitle')}
               </p>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 flex-wrap">
                 <div className="flex items-center gap-2 bg-white/20 backdrop-blur-sm border border-white/30 px-4 py-2 rounded-full">
                   <CheckCircle size={16} className="text-white" />
-                  <span className="text-sm text-white font-bold">System Secure</span>
+                  <span className="text-sm text-white font-bold">{t('dashboard.systemSecure')}</span>
                 </div>
                 <div className="flex items-center gap-2 bg-white/20 backdrop-blur-sm border border-white/30 px-4 py-2 rounded-full">
                   <Bell size={16} className="text-white" />
-                  <span className="text-sm text-white font-bold">0 new notifications</span>
+                  <span className="text-sm text-white font-bold">{t('dashboard.newNotificationsCount', { count: 0 })}</span>
                 </div>
               </div>
             </div>
@@ -124,10 +126,10 @@ export default function DashboardPage() {
               <Bell size={32} className="text-slate-400" />
             </div>
             <h3 className="text-lg font-semibold text-slate-800 mb-2">
-              Limited Dashboard Access
+              {t('dashboard.limitedAccessTitle')}
             </h3>
             <p className="text-slate-500 max-w-md mx-auto">
-              Your role has limited access to dashboard features. Contact your administrator for more information.
+              {t('dashboard.limitedAccessDesc')}
             </p>
           </div>
         )}

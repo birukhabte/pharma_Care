@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import { Shield, Crown, Package } from 'lucide-react';
-import { getUserRole, ROLE_LABELS, ROLE_DESCRIPTIONS } from '@/lib/permissions';
+import { getUserRole } from '@/lib/permissions';
+import { useTranslation } from '@/i18n';
 
 export default function RoleIndicator() {
   const [role, setRole] = useState<string | null>(null);
+  const { t } = useTranslation();
 
   useEffect(() => {
     setRole(getUserRole());
@@ -29,8 +31,8 @@ export default function RoleIndicator() {
     <div className={`inline-flex items-center gap-2 px-3 py-2 rounded-lg border ${colors[role as keyof typeof colors]}`}>
       {icons[role as keyof typeof icons]}
       <div>
-        <p className="text-xs font-semibold">{ROLE_LABELS[role as keyof typeof ROLE_LABELS]}</p>
-        <p className="text-xs opacity-75">{ROLE_DESCRIPTIONS[role as keyof typeof ROLE_DESCRIPTIONS]}</p>
+        <p className="text-xs font-semibold">{t(`roles.${role}`)}</p>
+        <p className="text-xs opacity-75">{t(`roles.descriptions.${role}`)}</p>
       </div>
     </div>
   );

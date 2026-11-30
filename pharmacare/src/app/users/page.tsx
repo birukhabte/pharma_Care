@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import AppLayout from '@/components/AppLayout';
+import TablePagination from '@/components/ui/TablePagination';
 import { api } from '@/lib/api';
 import { toast } from 'sonner';
 import {
@@ -55,6 +56,12 @@ export default function UsersPage() {
     role: '',
     status: 'active' as 'active' | 'inactive',
   });
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, filterRole, filterStatus]);
 
   // Load users from API
   useEffect(() => {
@@ -330,7 +337,9 @@ export default function UsersPage() {
                     </td>
                   </tr>
                 ) : (
-                  filtered.map((user) => {
+                  filtered
+                    .slice((currentPage - 1) * pageSize, currentPage * pageSize)
+                    .map((user) => {
                     const roleCfg = roleConfig[user.role];
                     const statusCfg = statusConfig[user.status];
                     return (
@@ -407,6 +416,18 @@ export default function UsersPage() {
               </tbody>
             </table>
           </div>
+          {!loading && filtered.length > 0 && (
+            <TablePagination
+              currentPage={currentPage}
+              totalItems={filtered.length}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setCurrentPage(1);
+              }}
+            />
+          )}
         </div>
       </div>
 

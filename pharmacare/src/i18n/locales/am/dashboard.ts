@@ -7,6 +7,7 @@ export const dashboard = {
   limitedAccessDesc: 'ሚናዎ ለዳሽቦርድ ባህሪያት የተገደበ መዳረሻ አለው። ለተጨማሪ መረጃ አስተዳዳሪዎን ያነጋግሩ።',
   lastUpdated: '{date} · መጨረሻ የታደሰው {time}',
   metrics: {
+    overview: 'አጠቃላይ እይታ',
     loadFailed: 'መለኪያዎችን መጫን አልተቻለም',
     todayRevenue: 'የዛሬ ገቢ',
     todayRevenueSub: 'የመሸጫ ገንዘብ + ማድረስ · ከትናንት ጋር ሲነጻጸር',
@@ -74,3 +75,4 @@ export const dashboard = {
     viewAllLowStock: 'ሁሉንም አነስተኛ ክምችት ዕቃዎች ይመልከቱ →',
   },
 } as const;
+

@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { api } from '@/lib/api';
+import { useTranslation } from '@/i18n';
 import {
   DollarSign,
   TrendingUp,
@@ -66,6 +67,7 @@ interface SalesReportsProps {
 }
 
 export default function SalesReports({ dateRange: propDateRange }: SalesReportsProps) {
+  const { t, locale } = useTranslation();
   const [chartType, setChartType] = useState<'bar' | 'line'>('bar');
   const [analytics, setAnalytics] = useState<SalesAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
@@ -95,7 +97,7 @@ export default function SalesReports({ dateRange: propDateRange }: SalesReportsP
       setAnalytics(response);
     } catch (error: any) {
       console.error('Failed to load sales analytics:', error);
-      setError(error.message || 'Failed to load sales data');
+      setError(error.message || t('reports.sales.loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -110,7 +112,7 @@ export default function SalesReports({ dateRange: propDateRange }: SalesReportsP
       await loadSalesAnalytics();
     } catch (error: any) {
       console.error('Failed to create sample data:', error);
-      setError(error.message || 'Failed to create sample data');
+      setError(error.message || t('reports.sales.createSampleError'));
     } finally {
       setLoading(false);
     }
@@ -120,7 +122,7 @@ export default function SalesReports({ dateRange: propDateRange }: SalesReportsP
     if (!analytics) return [];
     
     return analytics.paymentMethods.map(pm => ({
-      method: pm.method === 'cash' ? 'Cash' : pm.method === 'card' ? 'Card' : 'Mobile Money',
+      method: pm.method === 'cash' ? t('reports.sales.methods.cash') : pm.method === 'card' ? t('reports.sales.methods.card') : t('reports.sales.methods.mobile'),
       amount: pm.amount,
       percentage: pm.percentage,
       icon: pm.method === 'cash' ? <Banknote size={16} /> : 
@@ -159,7 +161,7 @@ export default function SalesReports({ dateRange: propDateRange }: SalesReportsP
       <div className="flex items-center justify-center py-12">
         <div className="text-center">
           <Loader2 size={32} className="animate-spin text-emerald-600 mx-auto mb-4" />
-          <p className="text-slate-500">Loading sales data...</p>
+          <p className="text-slate-500">{t('reports.sales.loading')}</p>
         </div>
       </div>
     );
@@ -171,7 +173,7 @@ export default function SalesReports({ dateRange: propDateRange }: SalesReportsP
         <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
           <TrendingUp size={32} className="text-red-600" />
         </div>
-        <h3 className="text-lg font-semibold text-slate-800 mb-2">Failed to Load Sales Data</h3>
+        <h3 className="text-lg font-semibold text-slate-800 mb-2">{t('reports.sales.loadFailedTitle')}</h3>
         <p className="text-slate-500 mb-4">{error}</p>
         <div className="flex items-center justify-center gap-3">
           <button
@@ -179,14 +181,14 @@ export default function SalesReports({ dateRange: propDateRange }: SalesReportsP
             className="btn-primary flex items-center gap-2"
           >
             <RefreshCw size={16} />
-            Retry
+            {t('actions.retry')}
           </button>
           <button
             onClick={createSampleData}
             className="px-4 py-2 bg-teal-50 text-teal-700 border border-teal-200 rounded-lg font-medium hover:bg-teal-100 transition-colors flex items-center gap-2"
           >
             <BarChart3 size={16} />
-            Create Sample Data
+            {t('reports.sales.createSampleButton')}
           </button>
         </div>
       </div>
@@ -196,7 +198,7 @@ export default function SalesReports({ dateRange: propDateRange }: SalesReportsP
   if (!analytics) {
     return (
       <div className="bg-white rounded-xl border border-slate-200 p-8 text-center">
-        <p className="text-slate-500">No sales data available</p>
+        <p className="text-slate-500">{t('reports.sales.noData')}</p>
       </div>
     );
   }
@@ -217,11 +219,11 @@ export default function SalesReports({ dateRange: propDateRange }: SalesReportsP
               </span>
             </div>
           </div>
-          <h3 className="text-sm font-medium text-slate-500 uppercase tracking-wide">Total Revenue</h3>
+          <h3 className="text-sm font-medium text-slate-500 uppercase tracking-wide">{t('reports.sales.totalRevenue')}</h3>
           <p className="text-2xl font-bold text-slate-800 mt-1">
-            Br {analytics.summary.totalRevenue.toLocaleString('en-ET', { minimumFractionDigits: 2 })}
+            {t('common.currency')} {analytics.summary.totalRevenue.toLocaleString('en-US', { minimumFractionDigits: 2 })}
           </p>
-          <p className="text-xs text-slate-500 mt-2">vs previous period</p>
+          <p className="text-xs text-slate-500 mt-2">{t('reports.sales.vsPreviousPeriod')}</p>
         </div>
 
         <div className="bg-white rounded-xl border border-slate-200 p-6">
@@ -236,9 +238,9 @@ export default function SalesReports({ dateRange: propDateRange }: SalesReportsP
               </span>
             </div>
           </div>
-          <h3 className="text-sm font-medium text-slate-500 uppercase tracking-wide">Transactions</h3>
+          <h3 className="text-sm font-medium text-slate-500 uppercase tracking-wide">{t('reports.sales.transactions')}</h3>
           <p className="text-2xl font-bold text-slate-800 mt-1">{analytics.summary.totalTransactions}</p>
-          <p className="text-xs text-slate-500 mt-2">total orders</p>
+          <p className="text-xs text-slate-500 mt-2">{t('reports.sales.totalOrders')}</p>
         </div>
 
         <div className="bg-white rounded-xl border border-slate-200 p-6">
@@ -253,11 +255,11 @@ export default function SalesReports({ dateRange: propDateRange }: SalesReportsP
               </span>
             </div>
           </div>
-          <h3 className="text-sm font-medium text-slate-500 uppercase tracking-wide">Avg Order Value</h3>
+          <h3 className="text-sm font-medium text-slate-500 uppercase tracking-wide">{t('reports.sales.avgOrderValue')}</h3>
           <p className="text-2xl font-bold text-slate-800 mt-1">
-            Br {analytics.summary.avgOrderValue.toFixed(2)}
+            {t('common.currency')} {analytics.summary.avgOrderValue.toFixed(2)}
           </p>
-          <p className="text-xs text-slate-500 mt-2">per transaction</p>
+          <p className="text-xs text-slate-500 mt-2">{t('reports.sales.perTransaction')}</p>
         </div>
       </div>
 
@@ -265,13 +267,13 @@ export default function SalesReports({ dateRange: propDateRange }: SalesReportsP
       <div className="bg-white rounded-xl border border-slate-200 p-6">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h3 className="text-lg font-semibold text-slate-800">Sales Trend</h3>
-            <p className="text-sm text-slate-500">Revenue performance over time</p>
+            <h3 className="text-lg font-semibold text-slate-800">{t('reports.sales.salesTrend')}</h3>
+            <p className="text-sm text-slate-500">{t('reports.sales.revenueOverTime')}</p>
           </div>
           <button
             onClick={loadSalesAnalytics}
             className="p-2 rounded-lg hover:bg-slate-100 transition-colors"
-            title="Refresh data"
+            title={t('reports.sales.refreshData')}
           >
             <RefreshCw size={16} className="text-slate-600" />
           </button>
@@ -280,17 +282,17 @@ export default function SalesReports({ dateRange: propDateRange }: SalesReportsP
         {/* Date Range Display */}
         {analytics && (
           <div className="text-sm text-slate-500 mb-4">
-            Showing data from{' '}
+            {t('reports.sales.showingDataFrom')}{' '}
             <span className="font-medium text-slate-700">
-              {new Date(analytics.summary.dateRange.start).toLocaleDateString('en-ET', {
+              {new Date(analytics.summary.dateRange.start).toLocaleDateString(locale === 'am' ? 'am-ET' : 'en-US', {
                 year: 'numeric',
                 month: 'long',
                 day: 'numeric'
               })}
             </span>
-            {' '}to{' '}
+            {' '}{t('reports.sales.to')}{' '}
             <span className="font-medium text-slate-700">
-              {new Date(analytics.summary.dateRange.end).toLocaleDateString('en-ET', {
+              {new Date(analytics.summary.dateRange.end).toLocaleDateString(locale === 'am' ? 'am-ET' : 'en-US', {
                 year: 'numeric',
                 month: 'long',
                 day: 'numeric'
@@ -304,7 +306,7 @@ export default function SalesReports({ dateRange: propDateRange }: SalesReportsP
           {analytics.salesData.length === 0 ? (
             <div className="text-center py-8 text-slate-500">
               <BarChart3 size={32} className="mx-auto mb-2 text-slate-300" />
-              <p>No sales data available for the selected period</p>
+              <p>{t('reports.sales.noSalesForPeriod')}</p>
             </div>
           ) : (
             analytics.salesData.map((data, idx) => {
@@ -314,7 +316,7 @@ export default function SalesReports({ dateRange: propDateRange }: SalesReportsP
               return (
                 <div key={idx} className="flex items-center gap-4">
                   <span className="text-sm font-medium text-slate-600 w-20">
-                    {new Date(data.date).toLocaleDateString('en-ET', { 
+                    {new Date(data.date).toLocaleDateString(locale === 'am' ? 'am-ET' : 'en-US', { 
                       month: 'short', 
                       day: 'numeric' 
                     })}
@@ -326,15 +328,15 @@ export default function SalesReports({ dateRange: propDateRange }: SalesReportsP
                     />
                     <div className="absolute inset-0 flex items-center justify-between px-4">
                       <span className="text-sm font-semibold text-white drop-shadow">
-                        Br {data.revenue.toLocaleString()}
+                        {t('common.currency')} {data.revenue.toLocaleString()}
                       </span>
                       <span className="text-sm text-white/90 drop-shadow">
-                        {data.transactions} orders
+                        {t('reports.sales.ordersCount', { count: data.transactions })}
                       </span>
                     </div>
                   </div>
                   <span className="text-sm text-slate-500 w-16 text-right">
-                    {data.items} items
+                    {t('reports.sales.itemsCount', { count: data.items })}
                   </span>
                 </div>
               );
@@ -347,12 +349,12 @@ export default function SalesReports({ dateRange: propDateRange }: SalesReportsP
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Payment Methods */}
         <div className="bg-white rounded-xl border border-slate-200 p-6">
-          <h3 className="text-lg font-semibold text-slate-800 mb-4">Payment Methods</h3>
+          <h3 className="text-lg font-semibold text-slate-800 mb-4">{t('reports.sales.paymentMethodsTitle')}</h3>
           <div className="space-y-4">
             {paymentMethods.length === 0 ? (
               <div className="text-center py-4 text-slate-500">
                 <CreditCard size={24} className="mx-auto mb-2 text-slate-300" />
-                <p className="text-sm">No payment data available</p>
+                <p className="text-sm">{t('reports.sales.noPaymentData')}</p>
               </div>
             ) : (
               paymentMethods.map((method, idx) => (
@@ -363,12 +365,12 @@ export default function SalesReports({ dateRange: propDateRange }: SalesReportsP
                     </div>
                     <div>
                       <p className="font-medium text-slate-800">{method.method}</p>
-                      <p className="text-sm text-slate-500">{method.percentage.toFixed(1)}% of total</p>
+                      <p className="text-sm text-slate-500">{t('reports.sales.percentOfTotal', { percent: method.percentage.toFixed(1) })}</p>
                     </div>
                   </div>
                   <div className="text-right">
                     <p className="font-semibold text-slate-800">
-                      Br {method.amount.toLocaleString()}
+                      {t('common.currency')} {method.amount.toLocaleString()}
                     </p>
                     <div className="w-20 bg-slate-100 rounded-full h-2 mt-1">
                       <div
@@ -385,12 +387,12 @@ export default function SalesReports({ dateRange: propDateRange }: SalesReportsP
 
         {/* Cashier Performance */}
         <div className="bg-white rounded-xl border border-slate-200 p-6">
-          <h3 className="text-lg font-semibold text-slate-800 mb-4">Cashier Performance</h3>
+          <h3 className="text-lg font-semibold text-slate-800 mb-4">{t('reports.sales.cashierPerformanceTitle')}</h3>
           <div className="space-y-4">
             {analytics.cashierPerformance.length === 0 ? (
               <div className="text-center py-4 text-slate-500">
                 <Users size={24} className="mx-auto mb-2 text-slate-300" />
-                <p className="text-sm">No cashier data available</p>
+                <p className="text-sm">{t('reports.sales.noCashierData')}</p>
               </div>
             ) : (
               analytics.cashierPerformance.map((cashier, idx) => (
@@ -401,15 +403,15 @@ export default function SalesReports({ dateRange: propDateRange }: SalesReportsP
                     </div>
                     <div>
                       <p className="font-medium text-slate-800">{cashier.name}</p>
-                      <p className="text-sm text-slate-500">{cashier.transactions} transactions</p>
+                      <p className="text-sm text-slate-500">{t('reports.sales.transactionsCount', { count: cashier.transactions })}</p>
                     </div>
                   </div>
                   <div className="text-right">
                     <p className="font-semibold text-slate-800">
-                      Br {cashier.revenue.toLocaleString()}
+                      {t('common.currency')} {cashier.revenue.toLocaleString()}
                     </p>
                     <p className="text-sm text-slate-500">
-                      Br {(cashier.revenue / Math.max(cashier.transactions, 1)).toFixed(2)} avg
+                      {t('reports.sales.avgPerTx', { amount: `${t('common.currency')} ${(cashier.revenue / Math.max(cashier.transactions, 1)).toFixed(2)}` })}
                     </p>
                   </div>
                 </div>

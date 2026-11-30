@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import AppLayout from '@/components/AppLayout';
 import { api } from '@/lib/api';
 import { usePermissions } from '@/lib/permissions';
+import { useTranslation } from '@/i18n';
 import {
   Users,
   Search,
@@ -87,6 +88,7 @@ type SortOrder = 'asc' | 'desc';
 export default function CustomerPage() {
   // Permissions
   const permissions = usePermissions();
+  const { t, locale } = useTranslation();
   
   // State management
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -126,7 +128,7 @@ export default function CustomerPage() {
       const data = await api.getCustomers();
       setCustomers(data);
     } catch (error: any) {
-      showNotification('error', error.message || 'Failed to fetch customers');
+      showNotification('error', error.message || t('customers.messages.fetchFailed'));
     } finally {
       setLoading(false);
     }
@@ -255,22 +257,22 @@ export default function CustomerPage() {
     e.preventDefault();
 
     if (!formData.name || !formData.phone) {
-      showNotification('error', 'Please fill in all required fields');
+      showNotification('error', t('customers.messages.fillRequired'));
       return;
     }
 
     try {
       if (modalMode === 'add') {
         await api.createCustomer(formData);
-        showNotification('success', 'Customer added successfully');
+        showNotification('success', t('customers.messages.added'));
       } else if (modalMode === 'edit' && selectedCustomer) {
         await api.updateCustomer(selectedCustomer._id, formData);
-        showNotification('success', 'Customer updated successfully');
+        showNotification('success', t('customers.messages.updated'));
       }
       await fetchCustomers();
       closeModal();
     } catch (error: any) {
-      showNotification('error', error.message || 'Operation failed');
+      showNotification('error', error.message || t('customers.messages.operationFailed'));
     }
   };
 
@@ -283,10 +285,10 @@ export default function CustomerPage() {
     if (customerToDelete) {
       try {
         await api.deleteCustomer(customerToDelete);
-        showNotification('success', 'Customer deleted successfully');
+        showNotification('success', t('customers.messages.deleted'));
         await fetchCustomers();
       } catch (error: any) {
-        showNotification('error', error.message || 'Failed to delete customer');
+        showNotification('error', error.message || t('customers.messages.deleteFailed'));
       }
     }
     setShowDeleteConfirm(false);
@@ -297,15 +299,22 @@ export default function CustomerPage() {
     try {
       const newStatus = currentStatus === 'active' ? 'inactive' : 'active';
       await api.updateCustomer(id, { status: newStatus });
-      showNotification('success', 'Customer status updated');
+      showNotification('success', t('customers.messages.statusUpdated'));
       await fetchCustomers();
     } catch (error: any) {
-      showNotification('error', error.message || 'Failed to update status');
+      showNotification('error', error.message || t('customers.messages.statusFailed'));
     }
   };
 
   const exportToCSV = () => {
-    const headers = ['Name', 'Email', 'Phone', 'Total Purchases', 'Loyalty Points', 'Status'];
+    const headers = [
+      t('customers.csvHeaders.name'),
+      t('customers.csvHeaders.email'),
+      t('customers.csvHeaders.phone'),
+      t('customers.csvHeaders.totalPurchases'),
+      t('customers.csvHeaders.loyaltyPoints'),
+      t('customers.csvHeaders.status'),
+    ];
     const rows = filteredCustomers.map((c) => [
       c.name,
       c.email || '',
@@ -323,17 +332,17 @@ export default function CustomerPage() {
     a.download = `customers-${new Date().toISOString().split('T')[0]}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    showNotification('success', 'Customer data exported');
+    showNotification('success', t('customers.messages.exported'));
   };
 
   return (
     <AppLayout>
       <div className="flex flex-col h-full">
         {/* Header */}
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-between mb-6 flex-wrap gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-800">Customer Management</h1>
-            <p className="text-sm text-slate-500 mt-0.5">Manage customer information and track purchase history</p>
+            <h1 className="text-2xl font-bold text-slate-800">{t('customers.title')}</h1>
+            <p className="text-sm text-slate-500 mt-0.5">{t('customers.subtitle')}</p>
           </div>
           {permissions.canCreate('customers') ? (
             <button
@@ -341,16 +350,16 @@ export default function CustomerPage() {
               className="flex items-center gap-2 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium rounded-lg transition-colors"
             >
               <Plus size={16} />
-              Add Customer
+              {t('customers.addCustomer')}
             </button>
           ) : (
             <button
               disabled
-              title="You don't have permission to add customers"
+              title={t('customers.noPermissionAdd')}
               className="flex items-center gap-2 px-4 py-2.5 bg-slate-300 text-slate-500 text-sm font-medium rounded-lg cursor-not-allowed"
             >
               <Lock size={16} />
-              Add Customer
+              {t('customers.addCustomer')}
             </button>
           )}
         </div>
@@ -359,45 +368,45 @@ export default function CustomerPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           <div className="bg-white border border-slate-200 rounded-xl p-4">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-medium text-slate-500 uppercase">Total Customers</span>
+              <span className="text-xs font-medium text-slate-500 uppercase">{t('customers.totalCustomers')}</span>
               <Users size={16} className="text-blue-500" />
             </div>
             <p className="text-2xl font-bold text-slate-800">{analytics.total}</p>
             <p className="text-xs text-slate-400 mt-1">
-              {analytics.active} active · {analytics.inactive} inactive
+              {t('customers.activeInactive', { active: analytics.active, inactive: analytics.inactive })}
             </p>
           </div>
 
           <div className="bg-white border border-slate-200 rounded-xl p-4">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-medium text-slate-500 uppercase">Active Customers</span>
+              <span className="text-xs font-medium text-slate-500 uppercase">{t('customers.activeCustomers')}</span>
               <Activity size={16} className="text-emerald-500" />
             </div>
             <p className="text-2xl font-bold text-slate-800">{analytics.active}</p>
             <p className="text-xs text-slate-400 mt-1">
-              {((analytics.active / analytics.total) * 100 || 0).toFixed(1)}% of total
+              {t('customers.percentOfTotal', { percent: ((analytics.active / analytics.total) * 100 || 0).toFixed(1) })}
             </p>
           </div>
 
           <div className="bg-white border border-slate-200 rounded-xl p-4">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-medium text-slate-500 uppercase">Total Loyalty Points</span>
+              <span className="text-xs font-medium text-slate-500 uppercase">{t('customers.totalLoyaltyPoints')}</span>
               <TrendingUp size={16} className="text-amber-500" />
             </div>
             <p className="text-2xl font-bold text-slate-800">{analytics.totalLoyaltyPoints.toLocaleString()}</p>
             <p className="text-xs text-slate-400 mt-1">
-              Avg: {Math.round(analytics.avgLoyaltyPoints)} per customer
+              {t('customers.avgPerCustomer', { avg: Math.round(analytics.avgLoyaltyPoints) })}
             </p>
           </div>
 
           <div className="bg-white border border-slate-200 rounded-xl p-4">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-medium text-slate-500 uppercase">Blocked</span>
+              <span className="text-xs font-medium text-slate-500 uppercase">{t('customers.blocked')}</span>
               <AlertCircle size={16} className="text-red-500" />
             </div>
             <p className="text-2xl font-bold text-slate-800">{analytics.blocked}</p>
             <p className="text-xs text-slate-400 mt-1">
-              Requires attention
+              {t('customers.requiresAttention')}
             </p>
           </div>
         </div>
@@ -408,7 +417,7 @@ export default function CustomerPage() {
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
-              placeholder="Search by name, email, or phone..."
+              placeholder={t('customers.searchPlaceholder')}
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
@@ -427,10 +436,10 @@ export default function CustomerPage() {
               }}
               className="px-3 py-2.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white"
             >
-              <option value="all">All Status</option>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-              <option value="blocked">Blocked</option>
+              <option value="all">{t('customers.allStatus')}</option>
+              <option value="active">{t('customers.statusActive')}</option>
+              <option value="inactive">{t('customers.statusInactive')}</option>
+              <option value="blocked">{t('customers.statusBlocked')}</option>
             </select>
 
             <button
@@ -438,7 +447,7 @@ export default function CustomerPage() {
               className="flex items-center gap-2 px-4 py-2.5 border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-medium rounded-lg transition-colors"
             >
               <Download size={16} />
-              Export
+              {t('customers.export')}
             </button>
           </div>
         </div>
@@ -449,7 +458,7 @@ export default function CustomerPage() {
             <div className="flex-1 flex items-center justify-center py-16">
               <div className="text-center">
                 <Loader2 size={48} className="mx-auto mb-3 text-teal-600 animate-spin" />
-                <p className="text-sm font-medium text-slate-600">Loading customers...</p>
+                <p className="text-sm font-medium text-slate-600">{t('customers.loading')}</p>
               </div>
             </div>
           ) : (
@@ -463,19 +472,19 @@ export default function CustomerPage() {
                         className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider cursor-pointer hover:bg-slate-100 transition-colors"
                       >
                         <div className="flex items-center gap-1">
-                          Customer
+                          {t('customers.table.customer')}
                           {sortField === 'name' && <span className="text-teal-600">{sortOrder === 'asc' ? '↑' : '↓'}</span>}
                         </div>
                       </th>
                       <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">
-                        Contact
+                        {t('customers.table.contact')}
                       </th>
                       <th
                         onClick={() => handleSort('totalPurchases')}
                         className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider cursor-pointer hover:bg-slate-100 transition-colors"
                       >
                         <div className="flex items-center gap-1">
-                          Purchases
+                          {t('customers.table.purchases')}
                           {sortField === 'totalPurchases' && <span className="text-teal-600">{sortOrder === 'asc' ? '↑' : '↓'}</span>}
                         </div>
                       </th>
@@ -484,18 +493,18 @@ export default function CustomerPage() {
                         className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider cursor-pointer hover:bg-slate-100 transition-colors"
                       >
                         <div className="flex items-center gap-1">
-                          Last Purchase
+                          {t('customers.table.lastPurchase')}
                           {sortField === 'lastPurchaseDate' && <span className="text-teal-600">{sortOrder === 'asc' ? '↑' : '↓'}</span>}
                         </div>
                       </th>
                       <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">
-                        Loyalty Points
+                        {t('customers.table.loyaltyPoints')}
                       </th>
                       <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">
-                        Status
+                        {t('customers.table.status')}
                       </th>
                       <th className="px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">
-                        Actions
+                        {t('customers.table.actions')}
                       </th>
                     </tr>
                   </thead>
@@ -507,7 +516,7 @@ export default function CustomerPage() {
                             <p className="text-sm font-semibold text-slate-800">{customer.name}</p>
                             <p className="text-xs text-slate-400 flex items-center gap-1 mt-0.5">
                               <Calendar size={10} />
-                              Joined {new Date(customer.registrationDate || customer.createdAt).toLocaleDateString()}
+                              {t('customers.table.joined', { date: new Date(customer.registrationDate || customer.createdAt).toLocaleDateString(locale === 'am' ? 'am-ET' : 'en-US') })}
                             </p>
                           </div>
                         </td>
@@ -534,8 +543,8 @@ export default function CustomerPage() {
                         <td className="px-4 py-3">
                           <span className="text-xs text-slate-500">
                             {customer.lastPurchaseDate
-                              ? new Date(customer.lastPurchaseDate).toLocaleDateString()
-                              : 'No purchases'}
+                              ? new Date(customer.lastPurchaseDate).toLocaleDateString(locale === 'am' ? 'am-ET' : 'en-US')
+                              : t('customers.table.noPurchases')}
                           </span>
                         </td>
                         <td className="px-4 py-3">
@@ -559,7 +568,11 @@ export default function CustomerPage() {
                               customer.status === 'active' ? 'bg-emerald-500' : 
                               customer.status === 'blocked' ? 'bg-red-500' : 'bg-slate-400'
                             }`} />
-                            {customer.status}
+                            {customer.status === 'active'
+                              ? t('customers.statusActive')
+                              : customer.status === 'blocked'
+                              ? t('customers.statusBlocked')
+                              : t('customers.statusInactive')}
                           </button>
                         </td>
                         <td className="px-4 py-3">
@@ -567,7 +580,7 @@ export default function CustomerPage() {
                             <button
                               onClick={() => openModal('view', customer)}
                               className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
-                              title="View Details"
+                              title={t('customers.table.viewDetails')}
                             >
                               <Eye size={14} />
                             </button>
@@ -575,7 +588,7 @@ export default function CustomerPage() {
                               <button
                                 onClick={() => openModal('edit', customer)}
                                 className="p-1.5 text-slate-400 hover:text-teal-600 hover:bg-teal-50 rounded transition-colors"
-                                title="Edit"
+                                title={t('customers.table.edit')}
                               >
                                 <Edit2 size={14} />
                               </button>
@@ -584,7 +597,7 @@ export default function CustomerPage() {
                               <button
                                 onClick={() => handleDelete(customer._id)}
                                 className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
-                                title="Delete"
+                                title={t('customers.table.delete')}
                               >
                                 <Trash2 size={14} />
                               </button>
@@ -599,8 +612,8 @@ export default function CustomerPage() {
                 {paginatedCustomers.length === 0 && !loading && (
                   <div className="flex flex-col items-center justify-center py-16 text-slate-400">
                     <Users size={48} className="mb-3 opacity-40" />
-                    <p className="text-sm font-medium">No customers found</p>
-                    <p className="text-xs mt-1">Try adjusting your search or filters</p>
+                    <p className="text-sm font-medium">{t('customers.emptyTitle')}</p>
+                    <p className="text-xs mt-1">{t('customers.emptySubtitle')}</p>
                   </div>
                 )}
               </div>
@@ -609,8 +622,11 @@ export default function CustomerPage() {
           {totalPages > 1 && !loading && (
             <div className="flex items-center justify-between px-4 py-3 border-t border-slate-200">
               <p className="text-xs text-slate-500">
-                Showing {(currentPage - 1) * itemsPerPage + 1} to{' '}
-                {Math.min(currentPage * itemsPerPage, filteredCustomers.length)} of {filteredCustomers.length} customers
+                {t('customers.paginationShowing', {
+                  from: (currentPage - 1) * itemsPerPage + 1,
+                  to: Math.min(currentPage * itemsPerPage, filteredCustomers.length),
+                  total: filteredCustomers.length,
+                })}
               </p>
               <div className="flex items-center gap-1">
                 <button
@@ -667,7 +683,7 @@ export default function CustomerPage() {
             {/* Modal Header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
               <h2 className="text-lg font-bold text-slate-800">
-                {modalMode === 'add' ? 'Add New Customer' : modalMode === 'edit' ? 'Edit Customer' : 'Customer Details'}
+                {modalMode === 'add' ? t('customers.modal.addTitle') : modalMode === 'edit' ? t('customers.modal.editTitle') : t('customers.modal.viewTitle')}
               </h2>
               <button
                 onClick={closeModal}
@@ -684,11 +700,11 @@ export default function CustomerPage() {
                   {/* Customer Info */}
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="text-xs font-medium text-slate-500 uppercase">Full Name</label>
+                      <label className="text-xs font-medium text-slate-500 uppercase">{t('customers.modal.fullName')}</label>
                       <p className="text-sm font-semibold text-slate-800 mt-1">{selectedCustomer.name}</p>
                     </div>
                     <div>
-                      <label className="text-xs font-medium text-slate-500 uppercase">Status</label>
+                      <label className="text-xs font-medium text-slate-500 uppercase">{t('customers.table.status')}</label>
                       <p className="mt-1">
                         <span
                           className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-full ${
@@ -698,67 +714,71 @@ export default function CustomerPage() {
                           }`}
                         >
                           <div className={`w-1.5 h-1.5 rounded-full ${selectedCustomer.status === 'active' ? 'bg-emerald-500' : 'bg-slate-400'}`} />
-                          {selectedCustomer.status}
+                          {selectedCustomer.status === 'active'
+                            ? t('customers.statusActive')
+                            : selectedCustomer.status === 'blocked'
+                            ? t('customers.statusBlocked')
+                            : t('customers.statusInactive')}
                         </span>
                       </p>
                     </div>
                     <div>
-                      <label className="text-xs font-medium text-slate-500 uppercase">Email</label>
+                      <label className="text-xs font-medium text-slate-500 uppercase">{t('customers.modal.email')}</label>
                       <p className="text-sm text-slate-700 mt-1 flex items-center gap-1">
                         <Mail size={12} className="text-slate-400" />
                         {selectedCustomer.email}
                       </p>
                     </div>
                     <div>
-                      <label className="text-xs font-medium text-slate-500 uppercase">Phone</label>
+                      <label className="text-xs font-medium text-slate-500 uppercase">{t('customers.modal.phone')}</label>
                       <p className="text-sm text-slate-700 mt-1 flex items-center gap-1">
                         <Phone size={12} className="text-slate-400" />
                         {selectedCustomer.phone}
                       </p>
                     </div>
                     <div className="col-span-2">
-                      <label className="text-xs font-medium text-slate-500 uppercase">Address</label>
+                      <label className="text-xs font-medium text-slate-500 uppercase">{t('customers.modal.address')}</label>
                       <p className="text-sm text-slate-700 mt-1 flex items-start gap-1">
                         <MapPin size={12} className="text-slate-400 mt-0.5" />
                         {selectedCustomer.address 
                           ? `${selectedCustomer.address.street || ''}, ${selectedCustomer.address.city || ''}, ${selectedCustomer.address.state || ''}, ${selectedCustomer.address.country || ''}`
-                          : 'No address provided'}
+                          : t('customers.modal.noAddress')}
                       </p>
                     </div>
                     {selectedCustomer.dateOfBirth && (
                       <div>
-                        <label className="text-xs font-medium text-slate-500 uppercase">Date of Birth</label>
-                        <p className="text-sm text-slate-700 mt-1">{new Date(selectedCustomer.dateOfBirth).toLocaleDateString()}</p>
+                        <label className="text-xs font-medium text-slate-500 uppercase">{t('customers.modal.dateOfBirth')}</label>
+                        <p className="text-sm text-slate-700 mt-1">{new Date(selectedCustomer.dateOfBirth).toLocaleDateString(locale === 'am' ? 'am-ET' : 'en-US')}</p>
                       </div>
                     )}
                     <div>
-                      <label className="text-xs font-medium text-slate-500 uppercase">Registered Date</label>
-                      <p className="text-sm text-slate-700 mt-1">{new Date(selectedCustomer.registrationDate || selectedCustomer.createdAt).toLocaleDateString()}</p>
+                      <label className="text-xs font-medium text-slate-500 uppercase">{t('customers.modal.registeredDate')}</label>
+                      <p className="text-sm text-slate-700 mt-1">{new Date(selectedCustomer.registrationDate || selectedCustomer.createdAt).toLocaleDateString(locale === 'am' ? 'am-ET' : 'en-US')}</p>
                     </div>
                   </div>
 
                   {/* Purchase Stats */}
                   <div className="grid grid-cols-2 gap-3">
                     <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                      <p className="text-xs font-medium text-blue-600 uppercase mb-1">Total Purchases</p>
+                      <p className="text-xs font-medium text-blue-600 uppercase mb-1">{t('customers.modal.totalPurchases')}</p>
                       <p className="text-xl font-bold text-blue-700">{selectedCustomer.totalPurchases || 0}</p>
                     </div>
                     <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                      <p className="text-xs font-medium text-amber-600 uppercase mb-1">Loyalty Points</p>
+                      <p className="text-xs font-medium text-amber-600 uppercase mb-1">{t('customers.modal.loyaltyPoints')}</p>
                       <p className="text-xl font-bold text-amber-700">{selectedCustomer.loyaltyPoints || 0}</p>
                     </div>
                   </div>
 
                   {selectedCustomer.lastPurchaseDate && (
                     <div>
-                      <label className="text-xs font-medium text-slate-500 uppercase">Last Purchase</label>
-                      <p className="text-sm text-slate-700 mt-1">{new Date(selectedCustomer.lastPurchaseDate).toLocaleDateString()}</p>
+                      <label className="text-xs font-medium text-slate-500 uppercase">{t('customers.modal.lastPurchase')}</label>
+                      <p className="text-sm text-slate-700 mt-1">{new Date(selectedCustomer.lastPurchaseDate).toLocaleDateString(locale === 'am' ? 'am-ET' : 'en-US')}</p>
                     </div>
                   )}
 
                   {selectedCustomer.notes && (
                     <div>
-                      <label className="text-xs font-medium text-slate-500 uppercase">Notes</label>
+                      <label className="text-xs font-medium text-slate-500 uppercase">{t('customers.modal.notes')}</label>
                       <p className="text-sm text-slate-700 mt-1 bg-slate-50 p-3 rounded-lg">{selectedCustomer.notes}</p>
                     </div>
                   )}
@@ -768,81 +788,81 @@ export default function CustomerPage() {
                   <div className="grid grid-cols-2 gap-4">
                     <div className="col-span-2">
                       <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                        Full Name <span className="text-red-500">*</span>
+                        {t('customers.modal.fullName')} <span className="text-red-500">*</span>
                       </label>
                       <input
                         type="text"
                         value={formData.name}
                         onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                         className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
-                        placeholder="Enter customer name"
+                        placeholder={t('customers.modal.fullNamePlaceholder')}
                         required
                       />
                     </div>
 
                     <div>
                       <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                        Email <span className="text-red-500">*</span>
+                        {t('customers.modal.email')} <span className="text-red-500">*</span>
                       </label>
                       <input
                         type="email"
                         value={formData.email}
                         onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                         className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
-                        placeholder="email@example.com"
+                        placeholder={t('customers.modal.emailPlaceholder')}
                         required
                       />
                     </div>
 
                     <div>
                       <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                        Phone <span className="text-red-500">*</span>
+                        {t('customers.modal.phone')} <span className="text-red-500">*</span>
                       </label>
                       <input
                         type="tel"
                         value={formData.phone}
                         onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                         className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
-                        placeholder="+1 234-567-8900"
+                        placeholder={t('customers.modal.phonePlaceholder')}
                         required
                       />
                     </div>
 
                     <div className="col-span-2">
-                      <label className="block text-xs font-medium text-slate-700 mb-1.5">Street Address</label>
+                      <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('customers.modal.streetAddress')}</label>
                       <input
                         type="text"
                         value={formData.address.street}
                         onChange={(e) => setFormData({ ...formData, address: { ...formData.address, street: e.target.value } })}
                         className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
-                        placeholder="Enter street address"
+                        placeholder={t('customers.modal.streetPlaceholder')}
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1.5">City</label>
+                      <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('customers.modal.city')}</label>
                       <input
                         type="text"
                         value={formData.address.city}
                         onChange={(e) => setFormData({ ...formData, address: { ...formData.address, city: e.target.value } })}
                         className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
-                        placeholder="City"
+                        placeholder={t('customers.modal.cityPlaceholder')}
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1.5">State/Region</label>
+                      <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('customers.modal.stateRegion')}</label>
                       <input
                         type="text"
                         value={formData.address.state}
                         onChange={(e) => setFormData({ ...formData, address: { ...formData.address, state: e.target.value } })}
                         className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
-                        placeholder="State/Region"
+                        placeholder={t('customers.modal.statePlaceholder')}
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1.5">Date of Birth</label>
+                      <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('customers.modal.dateOfBirth')}</label>
                       <input
                         type="date"
                         value={formData.dateOfBirth}
@@ -852,26 +872,26 @@ export default function CustomerPage() {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1.5">Gender</label>
+                      <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('customers.modal.gender')}</label>
                       <select
                         value={formData.gender}
                         onChange={(e) => setFormData({ ...formData, gender: e.target.value as any })}
                         className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
                       >
-                        <option value="">Select gender</option>
-                        <option value="male">Male</option>
-                        <option value="female">Female</option>
-                        <option value="other">Other</option>
+                        <option value="">{t('customers.modal.selectGender')}</option>
+                        <option value="male">{t('customers.modal.genderMale')}</option>
+                        <option value="female">{t('customers.modal.genderFemale')}</option>
+                        <option value="other">{t('customers.modal.genderOther')}</option>
                       </select>
                     </div>
 
                     <div className="col-span-2">
-                      <label className="block text-xs font-medium text-slate-700 mb-1.5">Notes</label>
+                      <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('customers.modal.notes')}</label>
                       <textarea
                         value={formData.notes}
                         onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                         className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent resize-none"
-                        placeholder="Add any additional notes..."
+                        placeholder={t('customers.modal.notesPlaceholder')}
                         rows={3}
                       />
                     </div>
@@ -884,14 +904,14 @@ export default function CustomerPage() {
                       onClick={closeModal}
                       className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
                     >
-                      Cancel
+                      {t('actions.cancel')}
                     </button>
                     <button
                       type="submit"
                       className="flex items-center gap-2 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium rounded-lg transition-colors"
                     >
                       <Save size={14} />
-                      {modalMode === 'add' ? 'Add Customer' : 'Save Changes'}
+                      {modalMode === 'add' ? t('customers.addCustomer') : t('customers.modal.saveChanges')}
                     </button>
                   </div>
                 </form>
@@ -910,25 +930,25 @@ export default function CustomerPage() {
                 <AlertCircle size={24} className="text-red-600" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-slate-800">Delete Customer</h3>
-                <p className="text-sm text-slate-500">This action cannot be undone</p>
+                <h3 className="text-lg font-bold text-slate-800">{t('customers.deleteModal.title')}</h3>
+                <p className="text-sm text-slate-500">{t('customers.deleteModal.subtitle')}</p>
               </div>
             </div>
             <p className="text-sm text-slate-600 mb-6">
-              Are you sure you want to delete this customer? All associated data will be permanently removed.
+              {t('customers.deleteModal.confirmMessage')}
             </p>
             <div className="flex items-center justify-end gap-2">
               <button
                 onClick={() => setShowDeleteConfirm(false)}
                 className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
               >
-                Cancel
+                {t('actions.cancel')}
               </button>
               <button
                 onClick={confirmDelete}
                 className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg transition-colors"
               >
-                Delete Customer
+                {t('customers.deleteModal.confirmButton')}
               </button>
             </div>
           </div>

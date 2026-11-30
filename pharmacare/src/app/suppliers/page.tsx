@@ -5,6 +5,7 @@ import AppLayout from '@/components/AppLayout';
 import TablePagination from '@/components/ui/TablePagination';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
+import { useTranslation } from '@/i18n';
 import {
   Truck,
   CheckCircle,
@@ -61,6 +62,7 @@ interface AddSupplierModalProps {
 }
 
 function AddSupplierModal({ onClose }: AddSupplierModalProps) {
+  const { t } = useTranslation();
   const [form, setForm] = useState({
     name: '', contactPerson: '', phone: '', email: '', city: '', category: '',
   });
@@ -73,7 +75,7 @@ function AddSupplierModal({ onClose }: AddSupplierModalProps) {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-          <h2 className="text-lg font-semibold text-slate-800">Add New Supplier</h2>
+          <h2 className="text-lg font-semibold text-slate-800">{t('suppliers.modal.title')}</h2>
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100 transition-colors">
             <X size={18} className="text-slate-500" />
           </button>
@@ -81,29 +83,29 @@ function AddSupplierModal({ onClose }: AddSupplierModalProps) {
         <div className="p-6 space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="col-span-2">
-              <label className="block text-xs font-medium text-slate-600 mb-1">Company Name</label>
-              <input name="name" value={form.name} onChange={handleChange} placeholder="e.g. MedLine Pharmaceuticals" className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              <label className="block text-xs font-medium text-slate-600 mb-1">{t('suppliers.modal.companyName')}</label>
+              <input name="name" value={form.name} onChange={handleChange} placeholder={t('suppliers.modal.companyPlaceholder')} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Contact Person</label>
-              <input name="contactPerson" value={form.contactPerson} onChange={handleChange} placeholder="Full name" className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              <label className="block text-xs font-medium text-slate-600 mb-1">{t('suppliers.modal.contactPerson')}</label>
+              <input name="contactPerson" value={form.contactPerson} onChange={handleChange} placeholder={t('suppliers.modal.contactPlaceholder')} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Phone</label>
-              <input name="phone" value={form.phone} onChange={handleChange} placeholder="+91 XXXXX XXXXX" className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              <label className="block text-xs font-medium text-slate-600 mb-1">{t('suppliers.modal.phone')}</label>
+              <input name="phone" value={form.phone} onChange={handleChange} placeholder={t('suppliers.modal.phonePlaceholder')} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Email</label>
-              <input name="email" value={form.email} onChange={handleChange} placeholder="email@company.in" className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              <label className="block text-xs font-medium text-slate-600 mb-1">{t('suppliers.modal.email')}</label>
+              <input name="email" value={form.email} onChange={handleChange} placeholder={t('suppliers.modal.emailPlaceholder')} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">City</label>
-              <input name="city" value={form.city} onChange={handleChange} placeholder="e.g. Mumbai" className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              <label className="block text-xs font-medium text-slate-600 mb-1">{t('suppliers.modal.city')}</label>
+              <input name="city" value={form.city} onChange={handleChange} placeholder={t('suppliers.modal.cityPlaceholder')} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />
             </div>
             <div className="col-span-2">
-              <label className="block text-xs font-medium text-slate-600 mb-1">Category</label>
+              <label className="block text-xs font-medium text-slate-600 mb-1">{t('suppliers.modal.category')}</label>
               <select name="category" value={form.category} onChange={handleChange} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white text-slate-700">
-                <option value="">Select category</option>
+                <option value="">{t('suppliers.modal.selectCategory')}</option>
                 <option>Generics</option>
                 <option>Antibiotics</option>
                 <option>OTC & Vitamins</option>
@@ -116,8 +118,8 @@ function AddSupplierModal({ onClose }: AddSupplierModalProps) {
           </div>
         </div>
         <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-100">
-          <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors">Cancel</button>
-          <button onClick={onClose} className="px-4 py-2 text-sm font-medium bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors">Add Supplier</button>
+          <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors">{t('actions.cancel')}</button>
+          <button onClick={onClose} className="px-4 py-2 text-sm font-medium bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors">{t('suppliers.addSupplier')}</button>
         </div>
       </div>
     </div>
@@ -125,6 +127,7 @@ function AddSupplierModal({ onClose }: AddSupplierModalProps) {
 }
 
 export default function SuppliersPage() {
+  const { t, locale } = useTranslation();
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -170,7 +173,7 @@ export default function SuppliersPage() {
       })));
     } catch (error: any) {
       console.error('Suppliers load error:', error);
-      toast.error('Using offline data - ' + (error.message || 'Failed to load suppliers'));
+      toast.error(t('suppliers.offlineWarning', { error: error.message || t('suppliers.loadFailed') }));
       setSuppliers(suppliersData);
     } finally {
       setLoading(false);
@@ -235,7 +238,7 @@ export default function SuppliersPage() {
         <div className="p-6 flex items-center justify-center h-96">
           <div className="flex flex-col items-center gap-3">
             <Loader2 size={32} className="animate-spin text-teal-600" />
-            <p className="text-sm text-slate-500">Loading suppliers...</p>
+            <p className="text-sm text-slate-500">{t('suppliers.loading')}</p>
           </div>
         </div>
       </AppLayout>
@@ -246,17 +249,17 @@ export default function SuppliersPage() {
     <AppLayout>
       <div className="p-6 space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-800">Suppliers</h1>
-            <p className="text-sm text-slate-500 mt-0.5">Manage supplier relationships, contacts, and order history</p>
+            <h1 className="text-2xl font-bold text-slate-800">{t('suppliers.title')}</h1>
+            <p className="text-sm text-slate-500 mt-0.5">{t('suppliers.subtitle')}</p>
           </div>
           <button
             onClick={() => setShowModal(true)}
             className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition-colors"
           >
             <Plus size={15} />
-            Add Supplier
+            {t('suppliers.addSupplier')}
           </button>
         </div>
 
@@ -267,7 +270,7 @@ export default function SuppliersPage() {
               <Truck size={20} className="text-teal-600" />
             </div>
             <div>
-              <p className="text-xs text-slate-500 font-medium">Total Suppliers</p>
+              <p className="text-xs text-slate-500 font-medium">{t('suppliers.totalSuppliers')}</p>
               <p className="text-2xl font-bold text-slate-800">{suppliers.length}</p>
             </div>
           </div>
@@ -276,7 +279,7 @@ export default function SuppliersPage() {
               <CheckCircle size={20} className="text-emerald-600" />
             </div>
             <div>
-              <p className="text-xs text-slate-500 font-medium">Active</p>
+              <p className="text-xs text-slate-500 font-medium">{t('suppliers.active')}</p>
               <p className="text-2xl font-bold text-slate-800">{activeCount}</p>
             </div>
           </div>
@@ -285,7 +288,7 @@ export default function SuppliersPage() {
               <Clock size={20} className="text-amber-600" />
             </div>
             <div>
-              <p className="text-xs text-slate-500 font-medium">Pending Orders</p>
+              <p className="text-xs text-slate-500 font-medium">{t('suppliers.pendingOrders')}</p>
               <p className="text-2xl font-bold text-amber-600">{totalPendingOrders}</p>
             </div>
           </div>
@@ -294,7 +297,7 @@ export default function SuppliersPage() {
               <AlertTriangle size={20} className="text-slate-400" />
             </div>
             <div>
-              <p className="text-xs text-slate-500 font-medium">Inactive</p>
+              <p className="text-xs text-slate-500 font-medium">{t('suppliers.inactive')}</p>
               <p className="text-2xl font-bold text-slate-500">{inactiveCount}</p>
             </div>
           </div>
@@ -308,7 +311,7 @@ export default function SuppliersPage() {
               <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
-                placeholder="Search by name, city, category…"
+                placeholder={t('suppliers.searchPlaceholder')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
@@ -321,13 +324,13 @@ export default function SuppliersPage() {
                 onChange={(e) => setFilterStatus(e.target.value)}
                 className="text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white text-slate-700"
               >
-                <option value="all">All Status</option>
-                <option value="active">Active</option>
-                <option value="pending">Pending</option>
-                <option value="inactive">Inactive</option>
+                <option value="all">{t('suppliers.allStatus')}</option>
+                <option value="active">{t('suppliers.active')}</option>
+                <option value="pending">{t('suppliers.pending')}</option>
+                <option value="inactive">{t('suppliers.inactive')}</option>
               </select>
             </div>
-            <span className="text-xs text-slate-400 ml-auto">{filtered.length} suppliers</span>
+            <span className="text-xs text-slate-400 ml-auto">{t('suppliers.supplierCount', { count: filtered.length })}</span>
           </div>
 
           {/* Table */}
@@ -337,34 +340,34 @@ export default function SuppliersPage() {
                 <tr className="border-b border-slate-100 bg-slate-50">
                   <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
                     <button className="flex items-center gap-1 hover:text-slate-700" onClick={() => handleSort('name')}>
-                      Supplier <ArrowUpDown size={12} />
+                      {t('suppliers.table.supplier')} <ArrowUpDown size={12} />
                     </button>
                   </th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Contact</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Category</th>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">{t('suppliers.table.contact')}</th>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">{t('suppliers.table.category')}</th>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
                     <button className="flex items-center gap-1 hover:text-slate-700" onClick={() => handleSort('rating')}>
-                      Rating <ArrowUpDown size={12} />
+                      {t('suppliers.table.rating')} <ArrowUpDown size={12} />
                     </button>
                   </th>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
                     <button className="flex items-center gap-1 hover:text-slate-700" onClick={() => handleSort('totalOrders')}>
-                      Orders <ArrowUpDown size={12} />
+                      {t('suppliers.table.orders')} <ArrowUpDown size={12} />
                     </button>
                   </th>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
                     <button className="flex items-center gap-1 hover:text-slate-700" onClick={() => handleSort('lastOrderDate')}>
-                      Last Order <ArrowUpDown size={12} />
+                      {t('suppliers.table.lastOrder')} <ArrowUpDown size={12} />
                     </button>
                   </th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">{t('suppliers.table.status')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
                 {filtered.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="text-center py-12 text-slate-400">
-                      No suppliers match your search.
+                      {t('suppliers.empty')}
                     </td>
                   </tr>
                 ) : (
@@ -398,16 +401,16 @@ export default function SuppliersPage() {
                         <td className="px-4 py-3">
                           <p className="font-medium text-slate-700">{supplier.totalOrders}</p>
                           {supplier.pendingOrders > 0 && (
-                            <p className="text-xs text-amber-600 font-medium">{supplier.pendingOrders} pending</p>
+                            <p className="text-xs text-amber-600 font-medium">{t('suppliers.pendingBadge', { count: supplier.pendingOrders })}</p>
                           )}
                         </td>
                         <td className="px-4 py-3 text-slate-500 text-xs">
-                          {new Date(supplier.lastOrderDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                          {new Date(supplier.lastOrderDate).toLocaleDateString(locale === 'am' ? 'am-ET' : 'en-US', { day: '2-digit', month: 'short', year: 'numeric' })}
                         </td>
                         <td className="px-4 py-3">
                           <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${cfg.color}`}>
                             <span className={`w-1.5 h-1.5 rounded-full ${cfg.dot}`} />
-                            {cfg.label}
+                            {t(`suppliers.${supplier.status}`)}
                           </span>
                         </td>
                       </tr>

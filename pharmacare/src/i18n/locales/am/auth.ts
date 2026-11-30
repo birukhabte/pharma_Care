@@ -23,3 +23,4 @@ export const auth = {
   demoUseButton: 'ተጠቀም',
   demoFilledToast: 'የ{role} መለያ መረጃ ተሞልቷል',
 } as const;
+

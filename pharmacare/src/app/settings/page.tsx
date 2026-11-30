@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import AppLayout from '@/components/AppLayout';
+import { useTranslation } from '@/i18n';
+import LanguageSwitcher from '@/components/LanguageSwitcher';
 import {
   Settings,
   Building2,
@@ -90,6 +92,7 @@ interface PrintSettings {
 type SettingsTab = 'pharmacy' | 'notifications' | 'security' | 'business' | 'print' | 'backup';
 
 export default function SettingsPage() {
+  const { t, locale } = useTranslation();
   const [activeTab, setActiveTab] = useState<SettingsTab>('pharmacy');
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [showPassword, setShowPassword] = useState(false);
@@ -101,9 +104,10 @@ export default function SettingsPage() {
   useEffect(() => {
     setMounted(true);
     const now = new Date();
-    setCurrentDate(now.toLocaleDateString());
-    setCurrentDateTime(`${now.toLocaleDateString()} at ${now.toLocaleTimeString()}`);
-  }, []);
+    const loc = locale === 'am' ? 'am-ET' : 'en-US';
+    setCurrentDate(now.toLocaleDateString(loc));
+    setCurrentDateTime(`${now.toLocaleDateString(loc)} ${now.toLocaleTimeString(loc)}`);
+  }, [locale]);
 
   // Pharmacy Settings
   const [pharmacySettings, setPharmacySettings] = useState<PharmacySettings>({
@@ -178,13 +182,13 @@ export default function SettingsPage() {
   const handleSave = () => {
     // Simulate API call
     setTimeout(() => {
-      showNotification('success', 'Settings saved successfully');
+      showNotification('success', t('settings.messages.saved'));
       setHasChanges(false);
     }, 500);
   };
 
   const handleReset = () => {
-    showNotification('success', 'Settings reset to defaults');
+    showNotification('success', t('settings.messages.resetDefaults'));
     setHasChanges(false);
   };
 
@@ -204,26 +208,26 @@ export default function SettingsPage() {
     a.download = `pharmacare-settings-${new Date().toISOString().split('T')[0]}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showNotification('success', 'Settings backup downloaded');
+    showNotification('success', t('settings.messages.backupDownloaded'));
   };
 
   const tabs = [
-    { id: 'pharmacy' as SettingsTab, label: 'Pharmacy Info', icon: <Building2 size={16} /> },
-    { id: 'notifications' as SettingsTab, label: 'Notifications', icon: <Bell size={16} /> },
-    { id: 'security' as SettingsTab, label: 'Security', icon: <Shield size={16} /> },
-    { id: 'business' as SettingsTab, label: 'Business', icon: <DollarSign size={16} /> },
-    { id: 'print' as SettingsTab, label: 'Print', icon: <Printer size={16} /> },
-    { id: 'backup' as SettingsTab, label: 'Backup', icon: <Database size={16} /> },
+    { id: 'pharmacy' as SettingsTab, label: t('settings.tabs.pharmacy'), icon: <Building2 size={16} /> },
+    { id: 'notifications' as SettingsTab, label: t('settings.tabs.notifications'), icon: <Bell size={16} /> },
+    { id: 'security' as SettingsTab, label: t('settings.tabs.security'), icon: <Shield size={16} /> },
+    { id: 'business' as SettingsTab, label: t('settings.tabs.business'), icon: <DollarSign size={16} /> },
+    { id: 'print' as SettingsTab, label: t('settings.tabs.print'), icon: <Printer size={16} /> },
+    { id: 'backup' as SettingsTab, label: t('settings.tabs.backup'), icon: <Database size={16} /> },
   ];
 
   return (
     <AppLayout>
       <div className="flex flex-col h-full">
         {/* Header */}
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-between mb-6 flex-wrap gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-800">Settings</h1>
-            <p className="text-sm text-slate-500 mt-0.5">Manage your pharmacy system configuration</p>
+            <h1 className="text-2xl font-bold text-slate-800">{t('settings.title')}</h1>
+            <p className="text-sm text-slate-500 mt-0.5">{t('settings.subtitle')}</p>
           </div>
           <div className="flex items-center gap-2">
             {hasChanges && (
@@ -232,7 +236,7 @@ export default function SettingsPage() {
                 className="flex items-center gap-2 px-4 py-2.5 border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-medium rounded-lg transition-colors"
               >
                 <RefreshCw size={16} />
-                Reset
+                {t('settings.reset')}
               </button>
             )}
             <button
@@ -241,7 +245,7 @@ export default function SettingsPage() {
               className="flex items-center gap-2 px-4 py-2.5 bg-green-600 hover:bg-green-700 disabled:bg-slate-200 disabled:text-slate-400 text-white text-sm font-medium rounded-lg transition-colors"
             >
               <Save size={16} />
-              Save Changes
+              {t('settings.saveChanges')}
             </button>
           </div>
         </div>
@@ -270,10 +274,10 @@ export default function SettingsPage() {
           {activeTab === 'pharmacy' && (
             <div className="space-y-6">
               <div>
-                <h2 className="text-lg font-bold text-slate-800 mb-4">Pharmacy Information</h2>
+                <h2 className="text-lg font-bold text-slate-800 mb-4">{t('settings.pharmacy.title')}</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">Pharmacy Name</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('settings.pharmacy.name')}</label>
                     <input
                       type="text"
                       value={pharmacySettings.name}
@@ -285,7 +289,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">License Number</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('settings.pharmacy.licenseNumber')}</label>
                     <input
                       type="text"
                       value={pharmacySettings.licenseNumber}
@@ -297,7 +301,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div className="md:col-span-2">
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">Address</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('settings.pharmacy.address')}</label>
                     <input
                       type="text"
                       value={pharmacySettings.address}
@@ -309,7 +313,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">City</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('settings.pharmacy.city')}</label>
                     <input
                       type="text"
                       value={pharmacySettings.city}
@@ -321,7 +325,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">State</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('settings.pharmacy.state')}</label>
                     <input
                       type="text"
                       value={pharmacySettings.state}
@@ -333,7 +337,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">ZIP Code</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('settings.pharmacy.zipCode')}</label>
                     <input
                       type="text"
                       value={pharmacySettings.zipCode}
@@ -345,7 +349,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">Phone</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('settings.pharmacy.phone')}</label>
                     <input
                       type="tel"
                       value={pharmacySettings.phone}
@@ -357,7 +361,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">Email</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('settings.pharmacy.email')}</label>
                     <input
                       type="email"
                       value={pharmacySettings.email}
@@ -369,7 +373,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">Website</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('settings.pharmacy.website')}</label>
                     <input
                       type="url"
                       value={pharmacySettings.website}
@@ -381,7 +385,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">Tax ID / GSTIN</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('settings.pharmacy.taxId')}</label>
                     <input
                       type="text"
                       value={pharmacySettings.taxId}
@@ -396,7 +400,17 @@ export default function SettingsPage() {
               </div>
 
               <div className="border-t border-slate-200 pt-6">
-                <h3 className="text-sm font-semibold text-slate-800 mb-3">Logo</h3>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-800">{t('settings.pharmacy.languageTitle')}</h3>
+                    <p className="text-xs text-slate-500 mt-0.5">{t('settings.pharmacy.languageDesc')}</p>
+                  </div>
+                  <LanguageSwitcher variant="light" />
+                </div>
+              </div>
+
+              <div className="border-t border-slate-200 pt-6">
+                <h3 className="text-sm font-semibold text-slate-800 mb-3">{t('settings.pharmacy.logo')}</h3>
                 <div className="flex items-center gap-4">
                   <div className="w-24 h-24 bg-slate-100 rounded-lg flex items-center justify-center border-2 border-dashed border-slate-300">
                     <Building2 size={32} className="text-slate-400" />
@@ -404,9 +418,9 @@ export default function SettingsPage() {
                   <div className="flex flex-col gap-2">
                     <button className="flex items-center gap-2 px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-medium rounded-lg transition-colors">
                       <Upload size={14} />
-                      Upload Logo
+                      {t('settings.pharmacy.uploadLogo')}
                     </button>
-                    <p className="text-xs text-slate-400">Recommended: 200x200px, PNG or JPG</p>
+                    <p className="text-xs text-slate-400">{t('settings.pharmacy.logoHint')}</p>
                   </div>
                 </div>
               </div>
@@ -417,12 +431,12 @@ export default function SettingsPage() {
           {activeTab === 'notifications' && (
             <div className="space-y-6">
               <div>
-                <h2 className="text-lg font-bold text-slate-800 mb-4">Notification Preferences</h2>
+                <h2 className="text-lg font-bold text-slate-800 mb-4">{t('settings.notifications.title')}</h2>
                 <div className="space-y-4">
                   <div className="flex items-center justify-between py-3 border-b border-slate-100">
                     <div>
-                      <p className="text-sm font-medium text-slate-800">Email Notifications</p>
-                      <p className="text-xs text-slate-500 mt-0.5">Receive notifications via email</p>
+                      <p className="text-sm font-medium text-slate-800">{t('settings.notifications.emailNotifications')}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">{t('settings.notifications.emailDesc')}</p>
                     </div>
                     <label className="relative inline-flex items-center cursor-pointer">
                       <input
@@ -440,8 +454,8 @@ export default function SettingsPage() {
 
                   <div className="flex items-center justify-between py-3 border-b border-slate-100">
                     <div>
-                      <p className="text-sm font-medium text-slate-800">SMS Notifications</p>
-                      <p className="text-xs text-slate-500 mt-0.5">Receive notifications via SMS</p>
+                      <p className="text-sm font-medium text-slate-800">{t('settings.notifications.smsNotifications')}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">{t('settings.notifications.smsDesc')}</p>
                     </div>
                     <label className="relative inline-flex items-center cursor-pointer">
                       <input
@@ -459,8 +473,8 @@ export default function SettingsPage() {
 
                   <div className="flex items-center justify-between py-3 border-b border-slate-100">
                     <div>
-                      <p className="text-sm font-medium text-slate-800">Low Stock Alerts</p>
-                      <p className="text-xs text-slate-500 mt-0.5">Get notified when stock is low</p>
+                      <p className="text-sm font-medium text-slate-800">{t('settings.notifications.lowStockAlerts')}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">{t('settings.notifications.lowStockDesc')}</p>
                     </div>
                     <label className="relative inline-flex items-center cursor-pointer">
                       <input
@@ -478,8 +492,8 @@ export default function SettingsPage() {
 
                   <div className="flex items-center justify-between py-3 border-b border-slate-100">
                     <div>
-                      <p className="text-sm font-medium text-slate-800">Expiry Alerts</p>
-                      <p className="text-xs text-slate-500 mt-0.5">Get notified about expiring medicines</p>
+                      <p className="text-sm font-medium text-slate-800">{t('settings.notifications.expiryAlerts')}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">{t('settings.notifications.expiryDesc')}</p>
                     </div>
                     <label className="relative inline-flex items-center cursor-pointer">
                       <input
@@ -498,10 +512,10 @@ export default function SettingsPage() {
               </div>
 
               <div className="border-t border-slate-200 pt-6">
-                <h3 className="text-sm font-semibold text-slate-800 mb-4">Alert Thresholds</h3>
+                <h3 className="text-sm font-semibold text-slate-800 mb-4">{t('settings.notifications.alertThresholds')}</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">Expiry Alert (Days Before)</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('settings.notifications.expiryDaysThreshold')}</label>
                     <input
                       type="number"
                       value={notificationSettings.expiryDaysThreshold}
@@ -513,7 +527,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">Low Stock Threshold (Units)</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('settings.notifications.lowStockThreshold')}</label>
                     <input
                       type="number"
                       value={notificationSettings.lowStockThreshold}
@@ -528,7 +542,7 @@ export default function SettingsPage() {
               </div>
 
               <div className="border-t border-slate-200 pt-6">
-                <h3 className="text-sm font-semibold text-slate-800 mb-4">Report Schedule</h3>
+                <h3 className="text-sm font-semibold text-slate-800 mb-4">{t('settings.notifications.reportSchedule')}</h3>
                 <div className="space-y-3">
                   <label className="flex items-center gap-3 cursor-pointer">
                     <input
@@ -540,7 +554,7 @@ export default function SettingsPage() {
                       }}
                       className="w-4 h-4 text-teal-600 border-slate-300 rounded focus:ring-2 focus:ring-teal-500"
                     />
-                    <span className="text-sm text-slate-700">Daily Reports</span>
+                    <span className="text-sm text-slate-700">{t('settings.notifications.dailyReports')}</span>
                   </label>
                   <label className="flex items-center gap-3 cursor-pointer">
                     <input
@@ -552,7 +566,7 @@ export default function SettingsPage() {
                       }}
                       className="w-4 h-4 text-teal-600 border-slate-300 rounded focus:ring-2 focus:ring-teal-500"
                     />
-                    <span className="text-sm text-slate-700">Weekly Reports</span>
+                    <span className="text-sm text-slate-700">{t('settings.notifications.weeklyReports')}</span>
                   </label>
                   <label className="flex items-center gap-3 cursor-pointer">
                     <input
@@ -564,7 +578,7 @@ export default function SettingsPage() {
                       }}
                       className="w-4 h-4 text-teal-600 border-slate-300 rounded focus:ring-2 focus:ring-teal-500"
                     />
-                    <span className="text-sm text-slate-700">Monthly Reports</span>
+                    <span className="text-sm text-slate-700">{t('settings.notifications.monthlyReports')}</span>
                   </label>
                 </div>
               </div>
@@ -575,12 +589,12 @@ export default function SettingsPage() {
           {activeTab === 'security' && (
             <div className="space-y-6">
               <div>
-                <h2 className="text-lg font-bold text-slate-800 mb-4">Security Settings</h2>
+                <h2 className="text-lg font-bold text-slate-800 mb-4">{t('settings.security.title')}</h2>
                 <div className="space-y-4">
                   <div className="flex items-center justify-between py-3 border-b border-slate-100">
                     <div>
-                      <p className="text-sm font-medium text-slate-800">Two-Factor Authentication</p>
-                      <p className="text-xs text-slate-500 mt-0.5">Add an extra layer of security</p>
+                      <p className="text-sm font-medium text-slate-800">{t('settings.security.twoFactor')}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">{t('settings.security.twoFactorDesc')}</p>
                     </div>
                     <label className="relative inline-flex items-center cursor-pointer">
                       <input
@@ -598,8 +612,8 @@ export default function SettingsPage() {
 
                   <div className="flex items-center justify-between py-3 border-b border-slate-100">
                     <div>
-                      <p className="text-sm font-medium text-slate-800">Audit Log</p>
-                      <p className="text-xs text-slate-500 mt-0.5">Track all system activities</p>
+                      <p className="text-sm font-medium text-slate-800">{t('settings.security.auditLog')}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">{t('settings.security.auditLogDesc')}</p>
                     </div>
                     <label className="relative inline-flex items-center cursor-pointer">
                       <input
@@ -618,10 +632,10 @@ export default function SettingsPage() {
               </div>
 
               <div className="border-t border-slate-200 pt-6">
-                <h3 className="text-sm font-semibold text-slate-800 mb-4">Session & Password</h3>
+                <h3 className="text-sm font-semibold text-slate-800 mb-4">{t('settings.security.sessionPassword')}</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">Session Timeout (minutes)</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('settings.security.sessionTimeout')}</label>
                     <input
                       type="number"
                       value={securitySettings.sessionTimeout}
@@ -633,7 +647,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">Password Expiry (days)</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('settings.security.passwordExpiry')}</label>
                     <input
                       type="number"
                       value={securitySettings.passwordExpiry}
@@ -645,7 +659,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">Max Login Attempts</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('settings.security.loginAttempts')}</label>
                     <input
                       type="number"
                       value={securitySettings.loginAttempts}
@@ -665,10 +679,10 @@ export default function SettingsPage() {
           {activeTab === 'business' && (
             <div className="space-y-6">
               <div>
-                <h2 className="text-lg font-bold text-slate-800 mb-4">Business Configuration</h2>
+                <h2 className="text-lg font-bold text-slate-800 mb-4">{t('settings.business.title')}</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">Currency</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('settings.business.currency')}</label>
                     <select
                       value={businessSettings.currency}
                       onChange={(e) => {
@@ -684,7 +698,7 @@ export default function SettingsPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">Tax Rate (%)</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('settings.business.taxRate')}</label>
                     <input
                       type="number"
                       step="0.01"
@@ -697,7 +711,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">Invoice Prefix</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('settings.business.invoicePrefix')}</label>
                     <input
                       type="text"
                       value={businessSettings.invoicePrefix}
@@ -709,7 +723,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">Invoice Start Number</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('settings.business.invoiceStartNumber')}</label>
                     <input
                       type="number"
                       value={businessSettings.invoiceStartNumber}
@@ -721,7 +735,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">Fiscal Year Start (MM-DD)</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('settings.business.fiscalYearStart')}</label>
                     <input
                       type="text"
                       value={businessSettings.fiscalYearStart}
@@ -737,12 +751,12 @@ export default function SettingsPage() {
               </div>
 
               <div className="border-t border-slate-200 pt-6">
-                <h3 className="text-sm font-semibold text-slate-800 mb-4">Business Hours</h3>
+                <h3 className="text-sm font-semibold text-slate-800 mb-4">{t('settings.business.businessHours')}</h3>
                 <div className="space-y-3">
                   {Object.entries(businessSettings.businessHours).map(([day, hours]) => (
-                    <div key={day} className="flex items-center gap-4">
+                    <div key={day} className="flex items-center gap-4 flex-wrap">
                       <div className="w-24">
-                        <p className="text-sm font-medium text-slate-700 capitalize">{day}</p>
+                        <p className="text-sm font-medium text-slate-700 capitalize">{t(`settings.business.days.${day}`)}</p>
                       </div>
                       <label className="flex items-center gap-2">
                         <input
@@ -760,7 +774,7 @@ export default function SettingsPage() {
                           }}
                           className="w-4 h-4 text-teal-600 border-slate-300 rounded focus:ring-2 focus:ring-teal-500"
                         />
-                        <span className="text-xs text-slate-600">Open</span>
+                        <span className="text-xs text-slate-600">{t('settings.business.open')}</span>
                       </label>
                       {!hours.closed && (
                         <>
@@ -779,7 +793,7 @@ export default function SettingsPage() {
                             }}
                             className="px-3 py-1.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                           />
-                          <span className="text-slate-400">to</span>
+                          <span className="text-slate-400">{t('settings.business.to')}</span>
                           <input
                             type="time"
                             value={hours.close}
@@ -797,7 +811,7 @@ export default function SettingsPage() {
                           />
                         </>
                       )}
-                      {hours.closed && <span className="text-sm text-slate-400">Closed</span>}
+                      {hours.closed && <span className="text-sm text-slate-400">{t('settings.business.closed')}</span>}
                     </div>
                   ))}
                 </div>
@@ -809,10 +823,10 @@ export default function SettingsPage() {
           {activeTab === 'print' && (
             <div className="space-y-6">
               <div>
-                <h2 className="text-lg font-bold text-slate-800 mb-4">Print Settings</h2>
+                <h2 className="text-lg font-bold text-slate-800 mb-4">{t('settings.print.title')}</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">Receipt Template</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('settings.print.receiptTemplate')}</label>
                     <select
                       value={printSettings.receiptTemplate}
                       onChange={(e) => {
@@ -821,13 +835,13 @@ export default function SettingsPage() {
                       }}
                       className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                     >
-                      <option value="standard">Standard</option>
-                      <option value="compact">Compact</option>
-                      <option value="detailed">Detailed</option>
+                      <option value="standard">{t('settings.print.templates.standard')}</option>
+                      <option value="compact">{t('settings.print.templates.compact')}</option>
+                      <option value="detailed">{t('settings.print.templates.detailed')}</option>
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">Paper Size</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('settings.print.paperSize')}</label>
                     <select
                       value={printSettings.paperSize}
                       onChange={(e) => {
@@ -836,13 +850,13 @@ export default function SettingsPage() {
                       }}
                       className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                     >
-                      <option value="A4">A4</option>
-                      <option value="Letter">Letter</option>
-                      <option value="Thermal">Thermal (80mm)</option>
+                      <option value="A4">{t('settings.print.paperSizes.A4')}</option>
+                      <option value="Letter">{t('settings.print.paperSizes.Letter')}</option>
+                      <option value="Thermal">{t('settings.print.paperSizes.Thermal')}</option>
                     </select>
                   </div>
                   <div className="md:col-span-2">
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">Printer Name</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('settings.print.printerName')}</label>
                     <input
                       type="text"
                       value={printSettings.printerName}
@@ -857,7 +871,7 @@ export default function SettingsPage() {
               </div>
 
               <div className="border-t border-slate-200 pt-6">
-                <h3 className="text-sm font-semibold text-slate-800 mb-4">Print Options</h3>
+                <h3 className="text-sm font-semibold text-slate-800 mb-4">{t('settings.print.printOptions')}</h3>
                 <div className="space-y-3">
                   <label className="flex items-center gap-3 cursor-pointer">
                     <input
@@ -870,8 +884,8 @@ export default function SettingsPage() {
                       className="w-4 h-4 text-teal-600 border-slate-300 rounded focus:ring-2 focus:ring-teal-500"
                     />
                     <div>
-                      <p className="text-sm font-medium text-slate-700">Auto-print receipts</p>
-                      <p className="text-xs text-slate-500">Automatically print after each sale</p>
+                      <p className="text-sm font-medium text-slate-700">{t('settings.print.autoPrint')}</p>
+                      <p className="text-xs text-slate-500">{t('settings.print.autoPrintDesc')}</p>
                     </div>
                   </label>
                   <label className="flex items-center gap-3 cursor-pointer">
@@ -885,8 +899,8 @@ export default function SettingsPage() {
                       className="w-4 h-4 text-teal-600 border-slate-300 rounded focus:ring-2 focus:ring-teal-500"
                     />
                     <div>
-                      <p className="text-sm font-medium text-slate-700">Include barcode</p>
-                      <p className="text-xs text-slate-500">Add barcode to receipts</p>
+                      <p className="text-sm font-medium text-slate-700">{t('settings.print.includeBarcode')}</p>
+                      <p className="text-xs text-slate-500">{t('settings.print.includeBarcodeDesc')}</p>
                     </div>
                   </label>
                   <label className="flex items-center gap-3 cursor-pointer">
@@ -900,15 +914,15 @@ export default function SettingsPage() {
                       className="w-4 h-4 text-teal-600 border-slate-300 rounded focus:ring-2 focus:ring-teal-500"
                     />
                     <div>
-                      <p className="text-sm font-medium text-slate-700">Include logo</p>
-                      <p className="text-xs text-slate-500">Add pharmacy logo to receipts</p>
+                      <p className="text-sm font-medium text-slate-700">{t('settings.print.includeLogo')}</p>
+                      <p className="text-xs text-slate-500">{t('settings.print.includeLogoDesc')}</p>
                     </div>
                   </label>
                 </div>
               </div>
 
               <div className="border-t border-slate-200 pt-6">
-                <h3 className="text-sm font-semibold text-slate-800 mb-3">Preview</h3>
+                <h3 className="text-sm font-semibold text-slate-800 mb-3">{t('settings.print.preview')}</h3>
                 <div className="bg-slate-50 border border-slate-200 rounded-lg p-6 max-w-md">
                   <div className="text-center mb-4">
                     <p className="text-sm font-bold text-slate-800">{pharmacySettings.name}</p>
@@ -918,16 +932,16 @@ export default function SettingsPage() {
                   <div className="border-t border-slate-300 my-3"></div>
                   <div className="space-y-2 text-xs">
                     <div className="flex justify-between">
-                      <span>Invoice #:</span>
+                      <span>{t('settings.print.invoiceNo')}</span>
                       <span className="font-medium">{businessSettings.invoicePrefix}-{businessSettings.invoiceStartNumber}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span>Date:</span>
+                      <span>{t('settings.print.dateLabel')}</span>
                       <span className="font-medium">{mounted ? currentDate : '...'}</span>
                     </div>
                   </div>
                   <div className="border-t border-slate-300 my-3"></div>
-                  <p className="text-xs text-center text-slate-500">Thank you for your purchase!</p>
+                  <p className="text-xs text-center text-slate-500">{t('settings.print.thankYou')}</p>
                 </div>
               </div>
             </div>
@@ -937,9 +951,9 @@ export default function SettingsPage() {
           {activeTab === 'backup' && (
             <div className="space-y-6">
               <div>
-                <h2 className="text-lg font-bold text-slate-800 mb-4">Backup & Restore</h2>
+                <h2 className="text-lg font-bold text-slate-800 mb-4">{t('settings.backup.title')}</h2>
                 <p className="text-sm text-slate-600 mb-6">
-                  Regularly backup your data to prevent loss. You can export all settings and restore them later.
+                  {t('settings.backup.subtitle')}
                 </p>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -949,8 +963,8 @@ export default function SettingsPage() {
                         <Download size={20} className="text-blue-600" />
                       </div>
                       <div>
-                        <p className="text-sm font-semibold text-slate-800">Export Settings</p>
-                        <p className="text-xs text-slate-500">Download configuration backup</p>
+                        <p className="text-sm font-semibold text-slate-800">{t('settings.backup.exportSettings')}</p>
+                        <p className="text-xs text-slate-500">{t('settings.backup.exportDesc')}</p>
                       </div>
                     </div>
                     <button
@@ -958,7 +972,7 @@ export default function SettingsPage() {
                       className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors"
                     >
                       <Download size={14} />
-                      Export Backup
+                      {t('settings.backup.exportButton')}
                     </button>
                   </div>
 
@@ -968,47 +982,47 @@ export default function SettingsPage() {
                         <Upload size={20} className="text-emerald-600" />
                       </div>
                       <div>
-                        <p className="text-sm font-semibold text-slate-800">Import Settings</p>
-                        <p className="text-xs text-slate-500">Restore from backup file</p>
+                        <p className="text-sm font-semibold text-slate-800">{t('settings.backup.importSettings')}</p>
+                        <p className="text-xs text-slate-500">{t('settings.backup.importDesc')}</p>
                       </div>
                     </div>
                     <button className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition-colors">
                       <Upload size={14} />
-                      Import Backup
+                      {t('settings.backup.importButton')}
                     </button>
                   </div>
                 </div>
               </div>
 
               <div className="border-t border-slate-200 pt-6">
-                <h3 className="text-sm font-semibold text-slate-800 mb-4">Database Backup</h3>
+                <h3 className="text-sm font-semibold text-slate-800 mb-4">{t('settings.backup.databaseBackup')}</h3>
                 <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
                   <div className="flex items-center justify-between mb-4">
                     <div>
-                      <p className="text-sm font-medium text-slate-800">Last Backup</p>
+                      <p className="text-sm font-medium text-slate-800">{t('settings.backup.lastBackup')}</p>
                       <p className="text-xs text-slate-500 mt-0.5">
-                        {mounted ? currentDateTime : 'Loading...'}
+                        {mounted ? currentDateTime : t('common.loading')}
                       </p>
                     </div>
                     <span className="px-2.5 py-1 bg-emerald-100 text-emerald-700 text-xs font-medium rounded-full">
-                      Up to date
+                      {t('settings.backup.upToDate')}
                     </span>
                   </div>
                   <div className="flex gap-2">
                     <button className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-medium rounded-lg transition-colors">
                       <Database size={14} />
-                      Backup Now
+                      {t('settings.backup.backupNow')}
                     </button>
                     <button className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-medium rounded-lg transition-colors">
                       <RefreshCw size={14} />
-                      Restore
+                      {t('settings.backup.restore')}
                     </button>
                   </div>
                 </div>
               </div>
 
               <div className="border-t border-slate-200 pt-6">
-                <h3 className="text-sm font-semibold text-slate-800 mb-4">Automatic Backups</h3>
+                <h3 className="text-sm font-semibold text-slate-800 mb-4">{t('settings.backup.automaticBackups')}</h3>
                 <div className="space-y-3">
                   <label className="flex items-center gap-3 cursor-pointer">
                     <input
@@ -1017,12 +1031,12 @@ export default function SettingsPage() {
                       className="w-4 h-4 text-teal-600 border-slate-300 rounded focus:ring-2 focus:ring-teal-500"
                     />
                     <div>
-                      <p className="text-sm font-medium text-slate-700">Enable automatic backups</p>
-                      <p className="text-xs text-slate-500">Backup data daily at midnight</p>
+                      <p className="text-sm font-medium text-slate-700">{t('settings.backup.enableAuto')}</p>
+                      <p className="text-xs text-slate-500">{t('settings.backup.enableAutoDesc')}</p>
                     </div>
                   </label>
                   <div className="ml-7">
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">Retention Period (days)</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">{t('settings.backup.retentionPeriod')}</label>
                     <input
                       type="number"
                       defaultValue={30}
@@ -1037,13 +1051,13 @@ export default function SettingsPage() {
                   <div className="flex items-start gap-3">
                     <AlertCircle size={20} className="text-red-600 flex-shrink-0 mt-0.5" />
                     <div className="flex-1">
-                      <p className="text-sm font-semibold text-red-800 mb-1">Danger Zone</p>
+                      <p className="text-sm font-semibold text-red-800 mb-1">{t('settings.backup.dangerZone')}</p>
                       <p className="text-xs text-red-700 mb-3">
-                        These actions are irreversible. Please be certain before proceeding.
+                        {t('settings.backup.dangerDesc')}
                       </p>
                       <button className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg transition-colors">
                         <Trash2 size={14} />
-                        Reset All Settings
+                        {t('settings.backup.resetAll')}
                       </button>
                     </div>
                   </div>

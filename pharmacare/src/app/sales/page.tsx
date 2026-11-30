@@ -6,6 +6,7 @@ import TablePagination from '@/components/ui/TablePagination';
 import { getUserRole } from '@/lib/permissions';
 import { api } from '@/lib/api';
 import { toast } from 'sonner';
+import { useTranslation } from '@/i18n';
 import { 
   ShoppingCart, Search, Plus, Minus, CreditCard, Banknote, 
   Smartphone, X, CheckCircle, Printer, FileText, User, Clock,
@@ -85,6 +86,7 @@ const mockPendingOrders: PendingOrder[] = [
 ];
 
 export default function SalesPage() {
+  const { t } = useTranslation();
   const [userRole, setUserRole] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
 
@@ -95,7 +97,7 @@ export default function SalesPage() {
   }, []);
 
   if (!mounted) {
-    return <AppLayout><div className="p-6">Loading...</div></AppLayout>;
+    return <AppLayout><div className="p-6">{t('common.loading')}</div></AppLayout>;
   }
 
   // Cashiers see pending orders view
@@ -109,6 +111,7 @@ export default function SalesPage() {
 
 // Pharmacist View - Create Orders
 function PharmacistView() {
+  const { t } = useTranslation();
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState<CartItem[]>([]);
   const [discount, setDiscount] = useState(0);
@@ -172,7 +175,7 @@ function PharmacistView() {
       console.log(`Loaded ${mappedMedicines.length} medicines and ${mappedProducts.length} products for POS`);
     } catch (error) {
       console.error('Failed to load inventory:', error);
-      toast.error('Failed to load inventory data');
+      toast.error(t('sales.messages.loadInventoryFailed'));
     } finally {
       setLoading(false);
     }
@@ -229,11 +232,11 @@ function PharmacistView() {
 
   const handleSaveOrder = async () => {
     if (cart.length === 0) {
-      toast.error('Please add items to cart');
+      toast.error(t('sales.messages.addItemsToCart'));
       return;
     }
     if (!customerName.trim()) {
-      toast.error('Please enter customer name');
+      toast.error(t('sales.messages.enterCustomerName'));
       return;
     }
 
@@ -255,14 +258,14 @@ function PharmacistView() {
         total,
       });
 
-      toast.success('Order saved! Cashier can now complete the payment.');
+      toast.success(t('sales.messages.orderSaved'));
       setCart([]);
       setCustomerName('');
       setCustomerPhone('');
       setDiscount(0);
     } catch (error: any) {
       console.error('Failed to save order:', error);
-      toast.error('Failed to save order: ' + (error.message || 'Unknown error'));
+      toast.error(t('sales.messages.saveOrderFailed', { error: error.message || t('sales.messages.unknownError') }));
     }
   };
 
@@ -270,16 +273,25 @@ function PharmacistView() {
     <AppLayout>
       <div className="flex flex-col gap-6">
         {/* Page Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Sales / POS — Pharmacist</h1>
-            <p className="text-sm text-slate-500 mt-0.5">
-              Prepare customer orders for checkout at the cashier counter
-            </p>
+        <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <img
+              src="/assets/images/pos-counter.jpg"
+              alt={t('sales.posCounterAlt')}
+              className="w-16 h-12 sm:w-20 sm:h-14 rounded-xl object-cover border border-slate-200 flex-shrink-0"
+            />
+            <div>
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+                {t('sales.pharmacistTitle')}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                {t('sales.pharmacistSubtitle')}
+              </p>
+            </div>
           </div>
-          <div className="inline-flex items-center gap-2 text-xs text-[#0066CC] bg-blue-50 border border-blue-200/80 px-3.5 py-1.5 rounded-full font-semibold self-start sm:self-auto">
+          <div className="inline-flex items-center gap-2 text-xs text-[#0066CC] bg-blue-50 border border-blue-200/80 px-3.5 py-1.5 rounded-full font-semibold self-start sm:self-auto flex-shrink-0">
             <Package size={14} />
-            Order Preparation
+            {t('sales.orderPreparation')}
           </div>
         </div>
 
@@ -292,7 +304,7 @@ function PharmacistView() {
                 <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Search medicines, generic names, or products..."
+                  placeholder={t('sales.searchPlaceholder')}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className="w-full pl-10 pr-4 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0066CC]/25 focus:border-[#0066CC] transition-all"
@@ -301,30 +313,30 @@ function PharmacistView() {
 
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider mr-1">
-                  Type:
+                  {t('sales.typeLabel')}
                 </span>
                 {([
-                  { id: 'all', label: 'All' },
-                  { id: 'medicine', label: 'Medicines' },
-                  { id: 'product', label: 'Products' },
-                ] as const).map((t) => (
+                  { id: 'all', label: t('sales.types.all') },
+                  { id: 'medicine', label: t('sales.types.medicine') },
+                  { id: 'product', label: t('sales.types.product') },
+                ] as const).map((item) => (
                   <button
-                    key={t.id}
+                    key={item.id}
                     type="button"
-                    onClick={() => setTypeFilter(t.id)}
+                    onClick={() => setTypeFilter(item.id)}
                     className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
-                      typeFilter === t.id
+                      typeFilter === item.id
                         ? 'bg-[#0066CC] text-white shadow-xs'
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                     }`}
                   >
-                    {t.label}
+                    {item.label}
                   </button>
                 ))}
 
                 <div className="flex items-center gap-2 sm:ml-3">
                   <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                    Category:
+                    {t('sales.categoryLabel')}
                   </span>
                   <select
                     value={categoryFilter}
@@ -333,14 +345,14 @@ function PharmacistView() {
                   >
                     {categories.map((cat) => (
                       <option key={cat} value={cat}>
-                        {cat === 'all' ? 'All Categories' : cat}
+                        {cat === 'all' ? t('sales.allCategories') : cat}
                       </option>
                     ))}
                   </select>
                 </div>
 
                 <span className="text-xs font-medium text-slate-400 ml-auto">
-                  {filtered.length} items
+                  {t('sales.itemsCount', { count: filtered.length })}
                 </span>
               </div>
             </div>
@@ -350,13 +362,13 @@ function PharmacistView() {
               {loading ? (
                 <div className="flex flex-col items-center justify-center py-16">
                   <Loader2 size={32} className="animate-spin text-[#0066CC] mb-2" />
-                  <p className="text-sm text-slate-500">Loading inventory...</p>
+                  <p className="text-sm text-slate-500">{t('sales.loadingInventory')}</p>
                 </div>
               ) : filtered.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16">
                   <Package size={36} className="text-slate-300 mb-2" />
                   <p className="text-sm text-slate-500">
-                    {search ? 'No medicines or products match your search' : 'No items available'}
+                    {search ? t('sales.noSearchMatch') : t('sales.noItemsAvailable')}
                   </p>
                 </div>
               ) : (
@@ -365,22 +377,22 @@ function PharmacistView() {
                     <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200">
                       <tr>
                         <th className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                          Medicine / Product
+                          {t('sales.table.medicineProduct')}
                         </th>
                         <th className="py-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                          Type
+                          {t('sales.table.type')}
                         </th>
                         <th className="py-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 hidden sm:table-cell">
-                          Category
+                          {t('sales.table.category')}
                         </th>
                         <th className="py-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 text-right">
-                          Stock
+                          {t('sales.table.stock')}
                         </th>
                         <th className="py-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 text-right">
-                          Price
+                          {t('sales.table.price')}
                         </th>
                         <th className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-slate-500 text-right">
-                          Action
+                          {t('sales.table.action')}
                         </th>
                       </tr>
                     </thead>
@@ -412,7 +424,7 @@ function PharmacistView() {
                                     : 'bg-indigo-50 text-indigo-600'
                                 }`}
                               >
-                                {med.type === 'medicine' ? 'Medicine' : 'Product'}
+                                {med.type === 'medicine' ? t('sales.table.medicineBadge') : t('sales.table.productBadge')}
                               </span>
                             </td>
                             <td className="py-3 px-3 hidden sm:table-cell">
@@ -434,7 +446,7 @@ function PharmacistView() {
                               </span>
                             </td>
                             <td className="py-3 px-3 text-right text-sm font-bold text-[#0066CC] tabular-nums whitespace-nowrap">
-                              Br {med.price.toFixed(2)}
+                              {t('common.currency')} {med.price.toFixed(2)}
                             </td>
                             <td className="py-3 px-4 text-right whitespace-nowrap">
                               <button
@@ -450,7 +462,7 @@ function PharmacistView() {
                                 }`}
                               >
                                 <Plus size={13} />
-                                {isOut ? 'Out of Stock' : inCart ? `Add (${inCart.quantity})` : 'Add to Cart'}
+                                {isOut ? t('sales.table.outOfStock') : inCart ? t('sales.table.addCount', { count: inCart.quantity }) : t('sales.table.addToCart')}
                               </button>
                             </td>
                           </tr>
@@ -482,10 +494,10 @@ function PharmacistView() {
                 <div className="w-8 h-8 rounded-lg bg-blue-50 text-[#0066CC] flex items-center justify-center">
                   <ShoppingCart size={16} />
                 </div>
-                <span className="font-semibold text-slate-900 text-sm">Order Cart</span>
+                <span className="font-semibold text-slate-900 text-sm">{t('sales.cart.title')}</span>
               </div>
               <span className="text-xs bg-blue-50 text-[#0066CC] border border-blue-200/80 font-semibold px-2.5 py-0.5 rounded-full">
-                {cart.reduce((s, i) => s + i.quantity, 0)} items
+                {t('sales.itemsCount', { count: cart.reduce((s, i) => s + i.quantity, 0) })}
               </span>
             </div>
 
@@ -494,7 +506,7 @@ function PharmacistView() {
                 <User size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Customer name *"
+                  placeholder={t('sales.cart.customerNamePlaceholder')}
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0066CC]/25 focus:border-[#0066CC]"
@@ -502,7 +514,7 @@ function PharmacistView() {
               </div>
               <input
                 type="tel"
-                placeholder="Phone number (optional)"
+                placeholder={t('sales.cart.phonePlaceholder')}
                 value={customerPhone}
                 onChange={(e) => setCustomerPhone(e.target.value)}
                 className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0066CC]/25 focus:border-[#0066CC]"
@@ -513,7 +525,7 @@ function PharmacistView() {
               {cart.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-10 text-slate-300">
                   <ShoppingCart size={32} className="mb-2" />
-                  <p className="text-xs text-slate-400">Select items from the catalog to add</p>
+                  <p className="text-xs text-slate-400">{t('sales.cart.empty')}</p>
                 </div>
               ) : (
                 cart.map((item) => (
@@ -523,7 +535,7 @@ function PharmacistView() {
                   >
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-semibold text-slate-800 truncate">{item.name}</p>
-                      <p className="text-[11px] text-slate-400">Br {item.price.toFixed(2)} each</p>
+                      <p className="text-[11px] text-slate-400">{t('sales.cart.eachPrice', { amount: `${t('common.currency')} ${item.price.toFixed(2)}` })}</p>
                     </div>
                     <div className="flex items-center gap-1">
                       <button
@@ -544,7 +556,7 @@ function PharmacistView() {
                     </div>
                     <div className="text-right min-w-[56px]">
                       <p className="text-xs font-bold text-slate-800 tabular-nums">
-                        Br {(item.price * item.quantity).toFixed(2)}
+                        {t('common.currency')} {(item.price * item.quantity).toFixed(2)}
                       </p>
                     </div>
                     <button
@@ -561,11 +573,11 @@ function PharmacistView() {
 
             <div className="border-t border-slate-100 px-5 py-3.5 space-y-2.5 bg-slate-50/40">
               <div className="flex items-center justify-between text-xs text-slate-500">
-                <span>Subtotal</span>
-                <span className="font-medium tabular-nums">Br {subtotal.toFixed(2)}</span>
+                <span>{t('sales.cart.subtotal')}</span>
+                <span className="font-medium tabular-nums">{t('common.currency')} {subtotal.toFixed(2)}</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-xs text-slate-500">Discount</span>
+                <span className="text-xs text-slate-500">{t('sales.cart.discount')}</span>
                 <input
                   type="number"
                   min={0}
@@ -577,14 +589,14 @@ function PharmacistView() {
                 <span className="text-xs text-slate-400">%</span>
                 {discountAmount > 0 && (
                   <span className="ml-auto text-xs font-medium text-emerald-600 tabular-nums">
-                    -Br {discountAmount.toFixed(2)}
+                    -{t('common.currency')} {discountAmount.toFixed(2)}
                   </span>
                 )}
               </div>
               <div className="flex items-center justify-between pt-2 border-t border-slate-200/70">
-                <span className="text-sm font-bold text-slate-900">Total</span>
+                <span className="text-sm font-bold text-slate-900">{t('sales.cart.total')}</span>
                 <span className="text-lg font-bold text-[#0066CC] tabular-nums">
-                  Br {total.toFixed(2)}
+                  {t('common.currency')} {total.toFixed(2)}
                 </span>
               </div>
             </div>
@@ -597,7 +609,7 @@ function PharmacistView() {
                 className="w-full py-3 bg-[#0066CC] hover:bg-[#0055AD] disabled:bg-slate-200 disabled:text-slate-400 text-white font-semibold text-sm rounded-xl transition-colors flex items-center justify-center gap-2 shadow-xs"
               >
                 <FileText size={16} />
-                Save Order for Cashier
+                {t('sales.cart.saveOrder')}
               </button>
             </div>
           </div>
@@ -609,6 +621,7 @@ function PharmacistView() {
 
 // Cashier View - Complete Orders
 function CashierView() {
+  const { t } = useTranslation();
   const [allOrders, setAllOrders] = useState<PendingOrder[]>([]);
   const [statusFilter, setStatusFilter] = useState<'pending' | 'completed' | 'all'>('pending');
   const [selectedOrder, setSelectedOrder] = useState<PendingOrder | null>(null);
@@ -715,7 +728,7 @@ function CashierView() {
 
   const handleCompleteSale = async () => {
     if (paymentMethod === 'cash' && (!amountReceived || parseFloat(amountReceived) < (selectedOrder?.total || 0))) {
-      alert('Please enter amount received');
+      toast.error(t('sales.messages.enterAmountReceived'));
       return;
     }
 
@@ -730,7 +743,7 @@ function CashierView() {
         change: paymentMethod === 'cash' ? changeAmount : 0
       });
 
-      alert('Sale completed successfully!');
+      toast.success(t('sales.messages.saleCompleted'));
       
       // Reload orders
       await loadOrders();
@@ -740,7 +753,7 @@ function CashierView() {
       setAmountReceived('');
     } catch (error: any) {
       console.error('Failed to complete sale:', error);
-      alert('Failed to complete sale: ' + (error.message || 'Unknown error'));
+      toast.error(t('sales.messages.completeSaleFailed', { error: error.message || t('sales.messages.unknownError') }));
     }
   };
 
@@ -750,7 +763,7 @@ function CashierView() {
       printWindow.document.write(`
         <html>
           <head>
-            <title>Receipt</title>
+            <title>${t('sales.modal.receiptTitle')}</title>
             <style>
               body { font-family: monospace; padding: 20px; }
               .receipt { max-width: 300px; margin: 0 auto; }
@@ -766,28 +779,28 @@ function CashierView() {
 
   const getTimeAgo = (dateString: string) => {
     const minutes = Math.floor((Date.now() - new Date(dateString).getTime()) / 60000);
-    if (minutes < 1) return 'Just now';
-    if (minutes < 60) return `${minutes}m ago`;
+    if (minutes < 1) return t('sales.cashier.justNow');
+    if (minutes < 60) return t('sales.cashier.minutesAgo', { count: minutes });
     const hours = Math.floor(minutes / 60);
-    return `${hours}h ago`;
+    return t('sales.cashier.hoursAgo', { count: hours });
   };
 
   return (
     <AppLayout>
       <div className="p-6">
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-between mb-6 flex-wrap gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-800">Sales / POS - Cashier</h1>
-            <p className="text-sm text-slate-500 mt-0.5">Complete orders prepared by pharmacists</p>
+            <h1 className="text-2xl font-bold text-slate-800">{t('sales.cashier.title')}</h1>
+            <p className="text-sm text-slate-500 mt-0.5">{t('sales.cashier.subtitle')}</p>
           </div>
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-2 text-xs text-amber-600 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-full font-medium">
               <Clock size={13} />
-              {pendingCount} Pending
+              {t('sales.cashier.pendingBadge', { count: pendingCount })}
             </div>
             <div className="flex items-center gap-2 text-xs text-emerald-600 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-full font-medium">
               <CheckCircle size={13} />
-              {completedCount} Completed
+              {t('sales.cashier.completedBadge', { count: completedCount })}
             </div>
           </div>
         </div>
@@ -799,11 +812,11 @@ function CashierView() {
               <div className="w-10 h-10 bg-teal-500 rounded-lg flex items-center justify-center">
                 <DollarSign size={20} className="text-white" />
               </div>
-              <span className="text-xs font-semibold text-teal-700 bg-teal-200 px-2 py-1 rounded-full">TODAY</span>
+              <span className="text-xs font-semibold text-teal-700 bg-teal-200 px-2 py-1 rounded-full">{t('sales.cashier.todayBadge')}</span>
             </div>
-            <p className="text-sm font-semibold text-teal-700 uppercase tracking-wide mb-1">Total Sales</p>
-            <p className="text-3xl font-bold text-teal-900">Br {myTotalSalesToday.toFixed(2)}</p>
-            <p className="text-xs text-teal-600 mt-1">Your completed transactions</p>
+            <p className="text-sm font-semibold text-teal-700 uppercase tracking-wide mb-1">{t('sales.cashier.totalSales')}</p>
+            <p className="text-3xl font-bold text-teal-900">{t('common.currency')} {myTotalSalesToday.toFixed(2)}</p>
+            <p className="text-xs text-teal-600 mt-1">{t('sales.cashier.yourCompletedTx')}</p>
           </div>
 
           <div className="bg-gradient-to-br from-blue-50 to-blue-100 border border-blue-200 rounded-xl p-5">
@@ -811,11 +824,11 @@ function CashierView() {
               <div className="w-10 h-10 bg-blue-500 rounded-lg flex items-center justify-center">
                 <ShoppingCart size={20} className="text-white" />
               </div>
-              <span className="text-xs font-semibold text-blue-700 bg-blue-200 px-2 py-1 rounded-full">TODAY</span>
+              <span className="text-xs font-semibold text-blue-700 bg-blue-200 px-2 py-1 rounded-full">{t('sales.cashier.todayBadge')}</span>
             </div>
-            <p className="text-sm font-semibold text-blue-700 uppercase tracking-wide mb-1">Transactions</p>
+            <p className="text-sm font-semibold text-blue-700 uppercase tracking-wide mb-1">{t('sales.cashier.transactions')}</p>
             <p className="text-3xl font-bold text-blue-900">{myTransactionsToday}</p>
-            <p className="text-xs text-blue-600 mt-1">Orders you completed</p>
+            <p className="text-xs text-blue-600 mt-1">{t('sales.cashier.ordersYouCompleted')}</p>
           </div>
 
           <div className="bg-gradient-to-br from-emerald-50 to-emerald-100 border border-emerald-200 rounded-xl p-5">
@@ -823,17 +836,17 @@ function CashierView() {
               <div className="w-10 h-10 bg-emerald-500 rounded-lg flex items-center justify-center">
                 <Banknote size={20} className="text-white" />
               </div>
-              <span className="text-xs font-semibold text-emerald-700 bg-emerald-200 px-2 py-1 rounded-full">CASH</span>
+              <span className="text-xs font-semibold text-emerald-700 bg-emerald-200 px-2 py-1 rounded-full">{t('sales.cashier.cashBadge')}</span>
             </div>
-            <p className="text-sm font-semibold text-emerald-700 uppercase tracking-wide mb-1">Cash Collected</p>
-            <p className="text-3xl font-bold text-emerald-900">Br {myCashCollected.toFixed(2)}</p>
-            <p className="text-xs text-emerald-600 mt-1">Cash payments received</p>
+            <p className="text-sm font-semibold text-emerald-700 uppercase tracking-wide mb-1">{t('sales.cashier.cashCollected')}</p>
+            <p className="text-3xl font-bold text-emerald-900">{t('common.currency')} {myCashCollected.toFixed(2)}</p>
+            <p className="text-xs text-emerald-600 mt-1">{t('sales.cashier.cashPaymentsReceived')}</p>
           </div>
         </div>
         {/* Status Filter */}
-        <div className="flex items-center gap-2 mb-6">
-          <span className="text-sm font-medium text-slate-600">Filter:</span>
-          <div className="flex gap-2">
+        <div className="flex items-center gap-2 mb-6 flex-wrap">
+          <span className="text-sm font-medium text-slate-600">{t('sales.cashier.filterLabel')}</span>
+          <div className="flex gap-2 flex-wrap">
             <button
               onClick={() => setStatusFilter('pending')}
               className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
@@ -842,7 +855,7 @@ function CashierView() {
                   : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
               }`}
             >
-              Pending ({pendingCount})
+              {t('sales.cashier.filterPending', { count: pendingCount })}
             </button>
             <button
               onClick={() => setStatusFilter('completed')}
@@ -852,7 +865,7 @@ function CashierView() {
                   : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
               }`}
             >
-              Completed ({completedCount})
+              {t('sales.cashier.filterCompleted', { count: completedCount })}
             </button>
             <button
               onClick={() => setStatusFilter('all')}
@@ -862,7 +875,7 @@ function CashierView() {
                   : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
               }`}
             >
-              All Orders ({allOrders.length})
+              {t('sales.cashier.filterAll', { count: allOrders.length })}
             </button>
           </div>
         </div>
@@ -872,8 +885,8 @@ function CashierView() {
             <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4 animate-pulse">
               <Clock size={32} className="text-slate-400" />
             </div>
-            <h3 className="text-lg font-semibold text-slate-800 mb-2">Loading Orders...</h3>
-            <p className="text-sm text-slate-500">Please wait while we fetch orders</p>
+            <h3 className="text-lg font-semibold text-slate-800 mb-2">{t('sales.cashier.loadingOrders')}</h3>
+            <p className="text-sm text-slate-500">{t('sales.cashier.pleaseWaitOrders')}</p>
           </div>
         ) : filteredOrders.length === 0 ? (
           <div className="bg-white rounded-xl border border-slate-200 p-12 text-center">
@@ -881,14 +894,14 @@ function CashierView() {
               <CheckCircle size={32} className="text-slate-400" />
             </div>
             <h3 className="text-lg font-semibold text-slate-800 mb-2">
-              {statusFilter === 'pending' ? 'No Pending Orders' : statusFilter === 'completed' ? 'No Completed Orders' : 'No Orders'}
+              {statusFilter === 'pending' ? t('sales.cashier.noPendingOrders') : statusFilter === 'completed' ? t('sales.cashier.noCompletedOrders') : t('sales.cashier.noOrders')}
             </h3>
             <p className="text-sm text-slate-500">
               {statusFilter === 'pending' 
-                ? 'All orders have been completed. New orders will appear here.' 
+                ? t('sales.cashier.noPendingDesc')
                 : statusFilter === 'completed'
-                ? 'No orders have been completed yet.'
-                : 'No orders found.'}
+                ? t('sales.cashier.noCompletedDesc')
+                : t('sales.cashier.noOrdersDesc')}
             </p>
           </div>
         ) : (
@@ -910,7 +923,7 @@ function CashierView() {
                       ? 'bg-emerald-100 text-emerald-700'
                       : 'bg-slate-100 text-slate-700'
                   }`}>
-                    {order.status === 'pending' ? 'Pending' : order.status === 'completed' ? 'Completed' : order.status}
+                    {order.status === 'pending' ? t('sales.cashier.pendingStatus') : order.status === 'completed' ? t('sales.cashier.completedStatus') : order.status}
                   </span>
                 </div>
 
@@ -926,26 +939,26 @@ function CashierView() {
                   )}
                   <div className="flex items-center gap-2 text-xs text-slate-500">
                     <Package size={14} className="text-slate-400" />
-                    <span>{order.items.length} items · {order.items.reduce((s, i) => s + i.quantity, 0)} units</span>
+                    <span>{t('sales.cashier.itemsUnitsSummary', { items: order.items.length, units: order.items.reduce((s, i) => s + i.quantity, 0) })}</span>
                   </div>
                   <div className="text-xs text-slate-400">
-                    Prepared by: {order.createdBy}
+                    {t('sales.cashier.preparedBy', { name: order.createdBy })}
                   </div>
                   {order.status === 'completed' && order.completedBy && (
                     <div className="text-xs text-emerald-600">
-                      Completed by: {order.completedBy}
+                      {t('sales.cashier.completedBy', { name: order.completedBy })}
                     </div>
                   )}
                   {order.status === 'completed' && order.paymentMethod && (
                     <div className="text-xs text-slate-500">
-                      Payment: {order.paymentMethod.toUpperCase()}
+                      {t('sales.cashier.paymentLabel', { method: order.paymentMethod.toUpperCase() })}
                     </div>
                   )}
                 </div>
 
                 <div className="border-t border-slate-100 pt-3 flex items-center justify-between">
-                  <span className="text-sm text-slate-600">Total Amount</span>
-                  <span className="text-xl font-bold text-teal-700">Br {order.total.toFixed(2)}</span>
+                  <span className="text-sm text-slate-600">{t('sales.cashier.totalAmount')}</span>
+                  <span className="text-xl font-bold text-teal-700">{t('common.currency')} {order.total.toFixed(2)}</span>
                 </div>
 
                 {order.status === 'pending' ? (
@@ -953,14 +966,14 @@ function CashierView() {
                     onClick={() => handleSelectOrder(order)}
                     className="w-full mt-3 py-2 bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold rounded-lg transition-colors"
                   >
-                    Complete Payment
+                    {t('sales.cashier.completePayment')}
                   </button>
                 ) : (
                   <button 
                     onClick={() => handleSelectOrder(order)}
                     className="w-full mt-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 text-sm font-semibold rounded-lg transition-colors"
                   >
-                    View Receipt
+                    {t('sales.cashier.viewReceipt')}
                   </button>
                 )}
               </div>
@@ -976,10 +989,12 @@ function CashierView() {
             <div className="flex items-center justify-between p-6 border-b border-slate-200">
               <div>
                 <h2 className="text-xl font-bold text-slate-800">
-                  {selectedOrder.status === 'completed' ? 'Order Receipt' : 'Complete Sale'} - {selectedOrder.orderNumber}
+                  {selectedOrder.status === 'completed'
+                    ? t('sales.modal.orderReceiptTitle', { orderNumber: selectedOrder.orderNumber })
+                    : t('sales.modal.completeSaleTitle', { orderNumber: selectedOrder.orderNumber })}
                 </h2>
                 <p className="text-sm text-slate-500 mt-0.5">
-                  {selectedOrder.status === 'completed' ? 'View order details and receipt' : 'Receive payment and print receipt'}
+                  {selectedOrder.status === 'completed' ? t('sales.modal.viewReceiptSubtitle') : t('sales.modal.receivePaymentSubtitle')}
                 </p>
               </div>
               <button onClick={() => setShowPaymentModal(false)} className="p-2 hover:bg-slate-100 rounded-lg">
@@ -990,28 +1005,28 @@ function CashierView() {
             <div className="p-6">
               <div ref={receiptRef} className="bg-white border-2 border-slate-200 rounded-xl p-6 font-mono text-sm mb-4">
                 <div className="text-center border-b-2 border-dashed border-slate-300 pb-4 mb-4">
-                  <h3 className="text-lg font-bold">PharmaCare Central</h3>
-                  <p className="text-xs text-slate-600 mt-1">Bole Road, Addis Ababa</p>
-                  <p className="text-xs text-slate-600">Tel: +251-911-123456</p>
+                  <h3 className="text-lg font-bold">{t('sales.modal.pharmacyTitle')}</h3>
+                  <p className="text-xs text-slate-600 mt-1">{t('sales.modal.pharmacyAddress')}</p>
+                  <p className="text-xs text-slate-600">{t('sales.modal.pharmacyTel')}</p>
                 </div>
 
                 <div className="space-y-1 mb-4 text-xs">
                   <div className="flex justify-between">
-                    <span className="text-slate-600">Order:</span>
+                    <span className="text-slate-600">{t('sales.modal.orderLabel')}</span>
                     <span className="font-semibold">{selectedOrder.orderNumber}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-600">Customer:</span>
+                    <span className="text-slate-600">{t('sales.modal.customerLabel')}</span>
                     <span>{selectedOrder.customerName}</span>
                   </div>
                   {selectedOrder.customerPhone && (
                     <div className="flex justify-between">
-                      <span className="text-slate-600">Phone:</span>
+                      <span className="text-slate-600">{t('sales.modal.phoneLabel')}</span>
                       <span>{selectedOrder.customerPhone}</span>
                     </div>
                   )}
                   <div className="flex justify-between">
-                    <span className="text-slate-600">Prepared by:</span>
+                    <span className="text-slate-600">{t('sales.modal.preparedByLabel')}</span>
                     <span>{selectedOrder.createdBy}</span>
                   </div>
                 </div>
@@ -1020,10 +1035,10 @@ function CashierView() {
                   <table className="w-full text-xs">
                     <thead>
                       <tr className="border-b border-slate-200">
-                        <th className="text-left pb-2">Item</th>
-                        <th className="text-center pb-2">Qty</th>
-                        <th className="text-right pb-2">Price</th>
-                        <th className="text-right pb-2">Total</th>
+                        <th className="text-left pb-2">{t('sales.modal.itemCol')}</th>
+                        <th className="text-center pb-2">{t('sales.modal.qtyCol')}</th>
+                        <th className="text-right pb-2">{t('sales.modal.priceCol')}</th>
+                        <th className="text-right pb-2">{t('sales.modal.totalCol')}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1041,46 +1056,46 @@ function CashierView() {
 
                 <div className="border-t-2 border-dashed border-slate-300 pt-3 space-y-1 text-xs">
                   <div className="flex justify-between">
-                    <span>Subtotal:</span>
-                    <span>Br {selectedOrder.subtotal.toFixed(2)}</span>
+                    <span>{t('sales.modal.subtotalLabel')}</span>
+                    <span>{t('common.currency')} {selectedOrder.subtotal.toFixed(2)}</span>
                   </div>
                   {selectedOrder.discount > 0 && (
                     <div className="flex justify-between text-emerald-600">
-                      <span>Discount:</span>
-                      <span>-Br {selectedOrder.discount.toFixed(2)}</span>
+                      <span>{t('sales.modal.discountLabel')}</span>
+                      <span>-{t('common.currency')} {selectedOrder.discount.toFixed(2)}</span>
                     </div>
                   )}
                   <div className="flex justify-between font-bold text-base pt-2 border-t border-slate-200">
-                    <span>TOTAL:</span>
-                    <span>Br {selectedOrder.total.toFixed(2)}</span>
+                    <span>{t('sales.modal.totalLabel')}</span>
+                    <span>{t('common.currency')} {selectedOrder.total.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Payment:</span>
-                    <span className="uppercase">{paymentMethod}</span>
+                    <span>{t('sales.modal.paymentLabel')}</span>
+                    <span className="uppercase">{t(`sales.paymentMethods.${paymentMethod}`)}</span>
                   </div>
                   {paymentMethod === 'cash' && amountReceived && (
                     <>
                       <div className="flex justify-between">
-                        <span>Received:</span>
-                        <span>Br {parseFloat(amountReceived).toFixed(2)}</span>
+                        <span>{t('sales.modal.receivedLabel')}</span>
+                        <span>{t('common.currency')} {parseFloat(amountReceived).toFixed(2)}</span>
                       </div>
                       <div className="flex justify-between font-semibold">
-                        <span>Change:</span>
-                        <span>Br {changeAmount.toFixed(2)}</span>
+                        <span>{t('sales.modal.changeLabel')}</span>
+                        <span>{t('common.currency')} {changeAmount.toFixed(2)}</span>
                       </div>
                     </>
                   )}
                 </div>
 
                 <div className="text-center mt-6 pt-4 border-t-2 border-dashed border-slate-300 text-xs text-slate-600">
-                  <p>Thank you for your purchase!</p>
+                  <p>{t('sales.modal.thankYou')}</p>
                 </div>
               </div>
 
               {/* Payment Method Selection */}
               {selectedOrder.status === 'pending' && (
                 <div className="mb-4">
-                  <p className="text-sm font-medium text-slate-700 mb-2">Payment Method</p>
+                  <p className="text-sm font-medium text-slate-700 mb-2">{t('sales.modal.paymentMethodLabel')}</p>
                   <div className="grid grid-cols-3 gap-2">
                     {paymentMethods.map((pm) => (
                       <button
@@ -1093,7 +1108,7 @@ function CashierView() {
                         }`}
                       >
                         {pm.icon}
-                        {pm.label}
+                        {t(`sales.paymentMethods.${pm.id}`)}
                       </button>
                     ))}
                   </div>
@@ -1104,7 +1119,7 @@ function CashierView() {
               {selectedOrder.status === 'pending' && paymentMethod === 'cash' && (
                 <div className="p-4 bg-slate-50 rounded-xl">
                   <label className="block text-sm font-medium text-slate-700 mb-2">
-                    Amount Received (Cash)
+                    {t('sales.modal.amountReceivedLabel')}
                   </label>
                   <input
                     type="number"
@@ -1112,13 +1127,13 @@ function CashierView() {
                     min={selectedOrder.total}
                     value={amountReceived}
                     onChange={(e) => setAmountReceived(e.target.value)}
-                    placeholder={`Minimum: Br ${selectedOrder.total.toFixed(2)}`}
+                    placeholder={t('sales.modal.minimumPlaceholder', { amount: `${t('common.currency')} ${selectedOrder.total.toFixed(2)}` })}
                     className="w-full px-4 py-3 text-lg font-semibold border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                   />
                   {amountReceived && parseFloat(amountReceived) >= selectedOrder.total && (
                     <div className="mt-2 flex items-center justify-between text-sm">
-                      <span className="text-slate-600">Change to return:</span>
-                      <span className="text-lg font-bold text-teal-700">Br {changeAmount.toFixed(2)}</span>
+                      <span className="text-slate-600">{t('sales.modal.changeToReturn')}</span>
+                      <span className="text-lg font-bold text-teal-700">{t('common.currency')} {changeAmount.toFixed(2)}</span>
                     </div>
                   )}
                 </div>
@@ -1130,14 +1145,14 @@ function CashierView() {
                 onClick={() => setShowPaymentModal(false)}
                 className="flex-1 px-4 py-3 border border-slate-300 text-slate-700 font-medium rounded-xl hover:bg-white transition-colors"
               >
-                {selectedOrder.status === 'completed' ? 'Close' : 'Cancel'}
+                {selectedOrder.status === 'completed' ? t('actions.close') : t('actions.cancel')}
               </button>
               <button
                 onClick={handlePrintReceipt}
                 className="flex-1 px-4 py-3 bg-slate-600 text-white font-medium rounded-xl hover:bg-slate-700 transition-colors flex items-center justify-center gap-2"
               >
                 <Printer size={16} />
-                Print Receipt
+                {t('sales.modal.printReceipt')}
               </button>
               {selectedOrder.status === 'pending' && (
                 <button
@@ -1146,7 +1161,7 @@ function CashierView() {
                   className="flex-1 px-4 py-3 bg-green-600 text-white font-semibold rounded-xl hover:bg-green-700 disabled:bg-slate-300 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
                 >
                   <CheckCircle size={16} />
-                  Complete Sale
+                  {t('sales.modal.completeSale')}
                 </button>
               )}
             </div>

@@ -167,55 +167,52 @@ const Topbar = memo(function Topbar({ onMobileMenuToggle, mobileMenuOpen }: Topb
 
   return (
     <header 
-      className="h-auto rounded-[20px] flex items-center px-4 lg:px-6 gap-4 sticky top-0 z-20 py-4 ml-4 lg:ml-6"
-      style={{ background: 'linear-gradient(135deg, #0066CC 0%, #003d7a 100%)' }}
+      className="h-16 bg-[#E2EFF5]/95 backdrop-blur-sm border-b border-[#C6D9E3] flex items-center px-4 sm:px-6 lg:px-8 gap-4 sticky top-0 z-20"
     >
       {/* Mobile menu toggle */}
       <button
-        className="lg:hidden p-1.5 rounded-lg hover:bg-emerald-700 transition-colors"
+        className="lg:hidden p-1.5 rounded-lg hover:bg-white/60 transition-colors"
         onClick={onMobileMenuToggle}
         aria-label={t('topbar.toggleMenu')}
       >
-        {mobileMenuOpen ? <X size={20} className="text-white" /> : <Menu size={20} className="text-white" />}
+        {mobileMenuOpen ? <X size={20} className="text-[#1B4353]" /> : <Menu size={20} className="text-[#1B4353]" />}
       </button>
 
-      {/* PharmaCare Text */}
-      <div className="hidden md:block">
-        <span className="text-lg font-bold text-white tracking-tight">{t('appName')}</span>
+      {/* Welcome Title */}
+      <div className="min-w-0">
+        <h2 className="text-base sm:text-xl font-semibold text-[#1B4353] truncate">
+          Welcome {getUserName()} !
+        </h2>
       </div>
 
-      {/* Search */}
-      <div className="flex-1 max-w-xs">
+      {/* Pill Search */}
+      <div className="flex-1 max-w-xs ml-auto hidden sm:block">
         <div className="relative">
-          <Search
-            size={15}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-white"
-          />
           <input
             type="text"
             placeholder={t('topbar.searchPlaceholder')}
-            className="w-full pl-9 pr-4 py-2 text-sm border-none rounded-lg focus:outline-none focus:ring-2 focus:ring-white/30 transition-all text-white placeholder:text-white/70"
-            style={{ background: 'linear-gradient(135deg, #0066CC 0%, #003d7a 100%)' }}
+            className="w-full pl-4 pr-10 py-1.5 text-sm bg-white border border-[#BFD5E0] rounded-full focus:outline-none focus:ring-2 focus:ring-[#1B4353]/20 focus:border-[#1B4353] transition-all text-[#1B4353] placeholder:text-slate-400"
           />
-          <kbd className="absolute right-3 top-1/2 -translate-y-1/2 hidden sm:flex items-center gap-1 text-xs text-white/80 bg-emerald-900/50 px-1.5 py-0.5 rounded">
-            ⌘K
-          </kbd>
+          <Search
+            size={15}
+            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#1B4353]/70 pointer-events-none"
+          />
         </div>
       </div>
 
-      <div className="flex items-center gap-2 ml-auto">
-        <LanguageSwitcher variant="topbar" />
+      <div className="flex items-center gap-2 sm:ml-2">
+        <LanguageSwitcher variant="light" />
 
         {/* Notifications */}
         <div className="relative">
           <button
             onClick={() => setNotifOpen(!notifOpen)}
-            className="relative p-2 rounded-lg hover:bg-emerald-700 transition-colors"
+            className="relative p-2 rounded-full bg-white/70 hover:bg-white border border-[#C6D9E3] transition-colors"
             aria-label={t('topbar.notifications')}
           >
-            <Bell size={18} className="text-white" />
+            <Bell size={18} className="text-[#1B4353]" />
             {unreadCount > 0 && (
-              <span className="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1">
+              <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1">
                 {unreadCount > 99 ? '99+' : unreadCount}
               </span>
             )}
@@ -319,17 +316,14 @@ const Topbar = memo(function Topbar({ onMobileMenuToggle, mobileMenuOpen }: Topb
         <div className="relative">
           <button
             onClick={() => setProfileOpen(!profileOpen)}
-            className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-emerald-700 transition-colors"
+            className="flex items-center gap-2 px-2 py-1 rounded-full bg-white/70 hover:bg-white border border-[#C6D9E3] transition-colors"
           >
-            <div className="w-7 h-7 rounded-full bg-white flex items-center justify-center">
-              <span className="text-xs font-semibold text-emerald-700">
+            <div className="w-7 h-7 rounded-full bg-[#1B4353] flex items-center justify-center">
+              <span className="text-xs font-semibold text-white">
                 {getUserInitials()}
               </span>
             </div>
-            <span className="hidden md:block text-sm font-medium text-white">
-              {getUserName()}
-            </span>
-            <ChevronDown size={14} className="hidden md:block text-white" />
+            <ChevronDown size={14} className="text-[#1B4353]" />
           </button>
 
           {/* Profile dropdown */}

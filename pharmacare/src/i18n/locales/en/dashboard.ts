@@ -7,6 +7,7 @@ export const dashboard = {
   limitedAccessDesc: 'Your role has limited access to dashboard features. Contact your administrator for more information.',
   lastUpdated: '{date} · Last updated {time}',
   metrics: {
+    overview: 'Over View',
     loadFailed: 'Failed to load metrics',
     todayRevenue: "Today's Revenue",
     todayRevenueSub: 'Counter + delivery · vs yesterday',
@@ -74,3 +75,4 @@ export const dashboard = {
     viewAllLowStock: 'View all low stock items →',
   },
 } as const;
+

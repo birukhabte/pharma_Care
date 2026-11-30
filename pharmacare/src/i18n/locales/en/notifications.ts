@@ -37,3 +37,4 @@ export const notifications = {
     low: 'Low',
   },
 } as const;
+

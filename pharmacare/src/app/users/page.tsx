@@ -5,6 +5,7 @@ import AppLayout from '@/components/AppLayout';
 import TablePagination from '@/components/ui/TablePagination';
 import { api } from '@/lib/api';
 import { toast } from 'sonner';
+import { useTranslation } from '@/i18n';
 import {
   Users,
   Search,
@@ -33,6 +34,7 @@ interface User {
 }
 
 export default function UsersPage() {
+  const { t, locale } = useTranslation();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -75,7 +77,7 @@ export default function UsersPage() {
       setUsers(response.users || []);
     } catch (error: any) {
       console.error('Failed to load users:', error);
-      toast.error('Failed to load users');
+      toast.error(t('users.messages.loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -107,7 +109,7 @@ export default function UsersPage() {
         password: formData.password,
       });
       
-      toast.success('User created successfully');
+      toast.success(t('users.messages.created'));
       
       // Reset form and close modal
       setFormData({
@@ -123,7 +125,7 @@ export default function UsersPage() {
       await loadUsers();
     } catch (error: any) {
       console.error('Failed to create user:', error);
-      toast.error(error.message || 'Failed to create user');
+      toast.error(error.message || t('users.messages.createFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -157,7 +159,7 @@ export default function UsersPage() {
         status: editFormData.status,
       });
       
-      toast.success('User updated successfully');
+      toast.success(t('users.messages.updated'));
       
       // Close modal and reload users
       setShowEditModal(false);
@@ -165,24 +167,24 @@ export default function UsersPage() {
       await loadUsers();
     } catch (error: any) {
       console.error('Failed to update user:', error);
-      toast.error(error.message || 'Failed to update user');
+      toast.error(error.message || t('users.messages.updateFailed'));
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleDeleteUser = async (userId: string, userName: string) => {
-    if (!confirm(`Are you sure you want to delete ${userName}?`)) {
+    if (!confirm(t('users.confirmDelete', { name: userName }))) {
       return;
     }
     
     try {
       await api.deleteUser(userId);
-      toast.success('User deleted successfully');
+      toast.success(t('users.messages.deleted'));
       await loadUsers();
     } catch (error: any) {
       console.error('Failed to delete user:', error);
-      toast.error(error.message || 'Failed to delete user');
+      toast.error(error.message || t('users.messages.deleteFailed'));
     }
   };
 
@@ -208,7 +210,7 @@ export default function UsersPage() {
         <div className="p-6 flex items-center justify-center">
           <div className="text-center">
             <Loader2 size={32} className="animate-spin text-emerald-600 mx-auto mb-4" />
-            <p className="text-slate-500">Loading users...</p>
+            <p className="text-slate-500">{t('users.loading')}</p>
           </div>
         </div>
       </AppLayout>
@@ -219,17 +221,17 @@ export default function UsersPage() {
     <AppLayout>
       <div className="p-6 space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-800">User Management</h1>
-            <p className="text-sm text-slate-500 mt-0.5">Manage system users and their permissions</p>
+            <h1 className="text-2xl font-bold text-slate-800">{t('users.title')}</h1>
+            <p className="text-sm text-slate-500 mt-0.5">{t('users.subtitle')}</p>
           </div>
           <button
             onClick={() => setShowAddModal(true)}
             className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition-colors"
           >
             <Plus size={15} />
-            Add User
+            {t('users.addUser')}
           </button>
         </div>
 
@@ -240,7 +242,7 @@ export default function UsersPage() {
               <Users size={20} className="text-teal-600" />
             </div>
             <div>
-              <p className="text-xs text-slate-500 font-medium">Total Users</p>
+              <p className="text-xs text-slate-500 font-medium">{t('users.totalUsers')}</p>
               <p className="text-2xl font-bold text-slate-800">{totalUsers}</p>
             </div>
           </div>
@@ -249,7 +251,7 @@ export default function UsersPage() {
               <Users size={20} className="text-emerald-600" />
             </div>
             <div>
-              <p className="text-xs text-slate-500 font-medium">Active Users</p>
+              <p className="text-xs text-slate-500 font-medium">{t('users.activeUsers')}</p>
               <p className="text-2xl font-bold text-slate-800">{activeUsers}</p>
             </div>
           </div>
@@ -258,7 +260,7 @@ export default function UsersPage() {
               <Shield size={20} className="text-purple-600" />
             </div>
             <div>
-              <p className="text-xs text-slate-500 font-medium">Administrators</p>
+              <p className="text-xs text-slate-500 font-medium">{t('users.administrators')}</p>
               <p className="text-2xl font-bold text-slate-800">{adminCount}</p>
             </div>
           </div>
@@ -272,36 +274,36 @@ export default function UsersPage() {
               <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
-                placeholder="Search users..."
+                placeholder={t('users.searchPlaceholder')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
               />
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <Filter size={15} className="text-slate-400" />
               <select
                 value={filterRole}
                 onChange={(e) => setFilterRole(e.target.value)}
                 className="text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white text-slate-700"
               >
-                <option value="all">All Roles</option>
-                <option value="admin">Administrator</option>
-                <option value="pharmacist">Pharmacist</option>
-                <option value="inventory_manager">Inventory Manager</option>
-                <option value="cashier">Cashier</option>
+                <option value="all">{t('users.allRoles')}</option>
+                <option value="admin">{t('roles.admin')}</option>
+                <option value="pharmacist">{t('roles.pharmacist')}</option>
+                <option value="inventory_manager">{t('roles.inventory_manager')}</option>
+                <option value="cashier">{t('roles.cashier')}</option>
               </select>
               <select
                 value={filterStatus}
                 onChange={(e) => setFilterStatus(e.target.value)}
                 className="text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white text-slate-700"
               >
-                <option value="all">All Status</option>
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
+                <option value="all">{t('users.allStatus')}</option>
+                <option value="active">{t('users.active')}</option>
+                <option value="inactive">{t('users.inactive')}</option>
               </select>
             </div>
-            <span className="text-xs text-slate-400 ml-auto">{filtered.length} users</span>
+            <span className="text-xs text-slate-400 ml-auto">{t('users.userCount', { count: filtered.length })}</span>
           </div>
 
           {/* Table */}
@@ -310,22 +312,22 @@ export default function UsersPage() {
               <thead>
                 <tr className="border-b border-slate-100 bg-slate-50">
                   <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                    User
+                    {t('users.table.user')}
                   </th>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                    Contact
+                    {t('users.table.contact')}
                   </th>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                    Role
+                    {t('users.table.role')}
                   </th>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                    Status
+                    {t('users.table.status')}
                   </th>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                    Last Login
+                    {t('users.table.lastLogin')}
                   </th>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                    Actions
+                    {t('users.table.actions')}
                   </th>
                 </tr>
               </thead>
@@ -333,7 +335,7 @@ export default function UsersPage() {
                 {filtered.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="text-center py-12 text-slate-400">
-                      No users match your search.
+                      {t('users.empty')}
                     </td>
                   </tr>
                 ) : (
@@ -374,20 +376,20 @@ export default function UsersPage() {
                         <td className="px-4 py-3">
                           <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${roleCfg.color}`}>
                             <roleCfg.icon size={12} />
-                            {roleCfg.label}
+                            {t(`roles.${user.role}`)}
                           </span>
                         </td>
                         <td className="px-4 py-3">
                           <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${statusCfg.color}`}>
                             <span className={`w-1.5 h-1.5 rounded-full ${statusCfg.dot}`} />
-                            {statusCfg.label}
+                            {t(`users.${user.status}`)}
                           </span>
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-1.5 text-slate-600">
                             <Calendar size={12} className="text-slate-400" />
                             <span className="text-xs">
-                              {user.lastLogin ? new Date(user.lastLogin).toLocaleDateString() : 'Never'}
+                              {user.lastLogin ? new Date(user.lastLogin).toLocaleDateString(locale === 'am' ? 'am-ET' : 'en-US') : t('users.never')}
                             </span>
                           </div>
                         </td>
@@ -396,14 +398,14 @@ export default function UsersPage() {
                             <button 
                               onClick={() => handleEditUser(user)}
                               className="p-1.5 hover:bg-slate-100 rounded transition-colors" 
-                              title="Edit user"
+                              title={t('users.editUser')}
                             >
                               <Edit2 size={14} className="text-slate-600" />
                             </button>
                             <button 
                               onClick={() => handleDeleteUser(user._id, user.fullName)}
                               className="p-1.5 hover:bg-red-50 rounded transition-colors" 
-                              title="Delete user"
+                              title={t('users.deleteUser')}
                             >
                               <Trash2 size={14} className="text-red-600" />
                             </button>
@@ -438,8 +440,8 @@ export default function UsersPage() {
             {/* Modal Header */}
             <div className="flex items-center justify-between p-6 border-b border-slate-200">
               <div>
-                <h2 className="text-xl font-bold text-slate-800">Add New User</h2>
-                <p className="text-sm text-slate-500 mt-0.5">Create a new user account</p>
+                <h2 className="text-xl font-bold text-slate-800">{t('users.modal.addTitle')}</h2>
+                <p className="text-sm text-slate-500 mt-0.5">{t('users.modal.addSubtitle')}</p>
               </div>
               <button
                 onClick={() => setShowAddModal(false)}
@@ -453,49 +455,49 @@ export default function UsersPage() {
             <form onSubmit={handleAddUser} className="p-6 space-y-4">
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Full Name <span className="text-red-500">*</span>
+                  {t('users.modal.fullName')} <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
                   required
                   value={formData.fullName}
                   onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                  placeholder="e.g., John Doe"
+                  placeholder={t('users.modal.fullNamePlaceholder')}
                   className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
                 />
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Email <span className="text-red-500">*</span>
+                  {t('users.modal.email')} <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="email"
                   required
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  placeholder="user@pharmacare.et"
+                  placeholder={t('users.modal.emailPlaceholder')}
                   className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
                 />
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Phone <span className="text-red-500">*</span>
+                  {t('users.modal.phone')} <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="tel"
                   required
                   value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  placeholder="+251-911-234567"
+                  placeholder={t('users.modal.phonePlaceholder')}
                   className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
                 />
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Role <span className="text-red-500">*</span>
+                  {t('users.modal.role')} <span className="text-red-500">*</span>
                 </label>
                 <select
                   required
@@ -503,17 +505,17 @@ export default function UsersPage() {
                   onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                   className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
                 >
-                  <option value="">Select role</option>
-                  <option value="admin">Administrator</option>
-                  <option value="pharmacist">Pharmacist</option>
-                  <option value="inventory_manager">Inventory Manager</option>
-                  <option value="cashier">Cashier</option>
+                  <option value="">{t('users.modal.selectRole')}</option>
+                  <option value="admin">{t('roles.admin')}</option>
+                  <option value="pharmacist">{t('roles.pharmacist')}</option>
+                  <option value="inventory_manager">{t('roles.inventory_manager')}</option>
+                  <option value="cashier">{t('roles.cashier')}</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Password <span className="text-red-500">*</span>
+                  {t('users.modal.password')} <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="password"
@@ -532,7 +534,7 @@ export default function UsersPage() {
                   onClick={() => setShowAddModal(false)}
                   className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
                 >
-                  Cancel
+                  {t('actions.cancel')}
                 </button>
                 <button
                   type="submit"
@@ -542,10 +544,10 @@ export default function UsersPage() {
                   {isSubmitting ? (
                     <>
                       <Loader2 size={14} className="animate-spin" />
-                      Creating...
+                      {t('users.modal.creating')}
                     </>
                   ) : (
-                    'Add User'
+                    t('users.addUser')
                   )}
                 </button>
               </div>
@@ -561,8 +563,8 @@ export default function UsersPage() {
             {/* Modal Header */}
             <div className="flex items-center justify-between p-6 border-b border-slate-200">
               <div>
-                <h2 className="text-xl font-bold text-slate-800">Edit User</h2>
-                <p className="text-sm text-slate-500 mt-0.5">Update user information</p>
+                <h2 className="text-xl font-bold text-slate-800">{t('users.modal.editTitle')}</h2>
+                <p className="text-sm text-slate-500 mt-0.5">{t('users.modal.editSubtitle')}</p>
               </div>
               <button
                 onClick={() => {
@@ -579,48 +581,48 @@ export default function UsersPage() {
             <form onSubmit={handleUpdateUser} className="p-6 space-y-4">
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Full Name <span className="text-red-500">*</span>
+                  {t('users.modal.fullName')} <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
                   required
                   value={editFormData.fullName}
                   onChange={(e) => setEditFormData({ ...editFormData, fullName: e.target.value })}
-                  placeholder="e.g., John Doe"
+                  placeholder={t('users.modal.fullNamePlaceholder')}
                   className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
                 />
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Email <span className="text-red-500">*</span>
+                  {t('users.modal.email')} <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="email"
                   required
                   value={editFormData.email}
                   onChange={(e) => setEditFormData({ ...editFormData, email: e.target.value })}
-                  placeholder="user@pharmacare.et"
+                  placeholder={t('users.modal.emailPlaceholder')}
                   className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
                 />
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Phone
+                  {t('users.modal.phone')}
                 </label>
                 <input
                   type="tel"
                   value={editFormData.phone}
                   onChange={(e) => setEditFormData({ ...editFormData, phone: e.target.value })}
-                  placeholder="+251-911-234567"
+                  placeholder={t('users.modal.phonePlaceholder')}
                   className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
                 />
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Role <span className="text-red-500">*</span>
+                  {t('users.modal.role')} <span className="text-red-500">*</span>
                 </label>
                 <select
                   required
@@ -628,16 +630,16 @@ export default function UsersPage() {
                   onChange={(e) => setEditFormData({ ...editFormData, role: e.target.value })}
                   className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
                 >
-                  <option value="admin">Administrator</option>
-                  <option value="pharmacist">Pharmacist</option>
-                  <option value="inventory_manager">Inventory Manager</option>
-                  <option value="cashier">Cashier</option>
+                  <option value="admin">{t('roles.admin')}</option>
+                  <option value="pharmacist">{t('roles.pharmacist')}</option>
+                  <option value="inventory_manager">{t('roles.inventory_manager')}</option>
+                  <option value="cashier">{t('roles.cashier')}</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Status <span className="text-red-500">*</span>
+                  {t('users.modal.status')} <span className="text-red-500">*</span>
                 </label>
                 <select
                   required
@@ -645,8 +647,8 @@ export default function UsersPage() {
                   onChange={(e) => setEditFormData({ ...editFormData, status: e.target.value as 'active' | 'inactive' })}
                   className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
                 >
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
+                  <option value="active">{t('users.active')}</option>
+                  <option value="inactive">{t('users.inactive')}</option>
                 </select>
               </div>
 
@@ -660,7 +662,7 @@ export default function UsersPage() {
                   }}
                   className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
                 >
-                  Cancel
+                  {t('actions.cancel')}
                 </button>
                 <button
                   type="submit"
@@ -670,10 +672,10 @@ export default function UsersPage() {
                   {isSubmitting ? (
                     <>
                       <Loader2 size={14} className="animate-spin" />
-                      Updating...
+                      {t('users.modal.updating')}
                     </>
                   ) : (
-                    'Update User'
+                    t('users.modal.updateUser')
                   )}
                 </button>
               </div>

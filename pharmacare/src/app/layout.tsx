@@ -4,6 +4,7 @@ import Script from 'next/script';
 import '../styles/tailwind.css';
 import { Toaster } from 'sonner';
 import { I18nProvider } from '@/i18n';
+import PersistentShell from '@/components/PersistentShell';
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -31,7 +32,7 @@ export default function RootLayout({
       </head>
       <body className="h-full bg-slate-50 text-slate-900">
         <I18nProvider>
-          {children}
+          <PersistentShell>{children}</PersistentShell>
           <Toaster
             position="bottom-right"
             richColors

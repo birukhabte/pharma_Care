@@ -96,15 +96,15 @@ export default function SalesTrendChart() {
   };
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-card h-full flex flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+    <div className="bg-white rounded-2xl border border-[#D4E3EB] p-5 shadow-xs h-full flex flex-col">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>
-          <h3 className="text-base font-semibold text-slate-900">{t('dashboard.salesTrend.title')}</h3>
+          <h3 className="text-base font-semibold text-[#1B4353]">{t('dashboard.salesTrend.title')}</h3>
           <p className="text-xs text-slate-400 mt-0.5">
             {range === '7d' ? t('dashboard.salesTrend.last7Days') : t('dashboard.salesTrend.last30Days')}
           </p>
         </div>
-        <div className="flex bg-slate-100 p-0.5 rounded-lg gap-0.5">
+        <div className="flex bg-[#E2EFF5] p-0.5 rounded-lg gap-0.5">
           {([
             { id: '7d', label: t('dashboard.salesTrend.weekly') },
             { id: '30d', label: t('dashboard.salesTrend.monthly') },
@@ -113,10 +113,10 @@ export default function SalesTrendChart() {
               key={`range-${r.id}`}
               type="button"
               onClick={() => setRange(r.id)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-150 cursor-pointer ${
+              className={`px-3 py-1 text-xs font-medium rounded-md transition-all duration-150 cursor-pointer ${
                 range === r.id
-                  ? 'bg-[#0066CC] text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#1B4353] text-white shadow-xs'
+                  : 'text-[#1B4353] hover:bg-white/60'
               }`}
             >
               {r.label}
@@ -126,24 +126,24 @@ export default function SalesTrendChart() {
       </div>
 
       {loading ? (
-        <div className="h-[260px] flex items-center justify-center text-xs text-slate-400">
+        <div className="h-[220px] flex items-center justify-center text-xs text-slate-400">
           {t('dashboard.salesTrend.loading')}
         </div>
       ) : data.length === 0 ? (
-        <div className="h-[260px] flex items-center justify-center text-xs text-slate-400">
+        <div className="h-[220px] flex items-center justify-center text-xs text-slate-400">
           {t('dashboard.salesTrend.noData')}
         </div>
       ) : (
-        <div className="flex-1 min-h-[260px]">
-          <ResponsiveContainer width="100%" height={260}>
+        <div className="flex-1 min-h-[220px]">
+          <ResponsiveContainer width="100%" height={220}>
             <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
               <defs>
-                <linearGradient id="revenueGradientBlue" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#0066CC" stopOpacity={0.35} />
-                  <stop offset="95%" stopColor="#0066CC" stopOpacity={0.02} />
+                <linearGradient id="revenueGradientSlate" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#587D8E" stopOpacity={0.35} />
+                  <stop offset="95%" stopColor="#587D8E" stopOpacity={0.03} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#E2EFF5" vertical={false} />
               <XAxis
                 dataKey="day"
                 tick={{ fontSize: 11, fill: '#64748b' }}
@@ -155,18 +155,18 @@ export default function SalesTrendChart() {
                 tick={{ fontSize: 11, fill: '#64748b' }}
                 axisLine={false}
                 tickLine={false}
-                width={58}
+                width={52}
                 tickFormatter={(v) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${v}`)}
               />
               <Tooltip content={<CustomTooltip />} />
               <Area
                 type="monotone"
                 dataKey="revenue"
-                stroke="#0066CC"
-                strokeWidth={2.5}
-                fill="url(#revenueGradientBlue)"
+                stroke="#1B4353"
+                strokeWidth={2.2}
+                fill="url(#revenueGradientSlate)"
                 dot={false}
-                activeDot={{ r: 5, fill: '#0066CC', stroke: '#ffffff', strokeWidth: 2 }}
+                activeDot={{ r: 4, fill: '#1B4353', stroke: '#ffffff', strokeWidth: 2 }}
               />
             </AreaChart>
           </ResponsiveContainer>

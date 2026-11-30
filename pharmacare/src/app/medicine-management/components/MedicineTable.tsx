@@ -8,6 +8,7 @@ import DeleteConfirmModal from './DeleteConfirmModal';
 import StatusChangeDropdown from './StatusChangeDropdown';
 import { api } from '@/lib/api';
 import { canCreate, canUpdate, canDelete, getUserRole } from '@/lib/permissions';
+import { useTranslation } from '@/i18n';
 
 export interface Medicine {
   id: string;
@@ -267,17 +268,17 @@ const STATUSES = ['All', 'Active', 'Low Stock', 'Out of Stock', 'Discontinued'];
 const SUPPLIERS = ['All', 'Ethio Pharma Wholesale', 'Addis Medical Supply', 'Habesha Health Distributors'];
 
 const ALL_COLUMNS = [
-  { id: 'col-name', key: 'name', label: 'Medicine', alwaysVisible: true },
-  { id: 'col-generic', key: 'genericName', label: 'Generic Name', alwaysVisible: false },
-  { id: 'col-category', key: 'category', label: 'Category', alwaysVisible: false },
-  { id: 'col-manufacturer', key: 'manufacturer', label: 'Manufacturer', alwaysVisible: false },
-  { id: 'col-batches', key: 'batchCount', label: 'Batches', alwaysVisible: false },
-  { id: 'col-stock', key: 'stockQty', label: 'Stock Qty', alwaysVisible: true },
-  { id: 'col-reorder', key: 'reorderLevel', label: 'Reorder At', alwaysVisible: false },
-  { id: 'col-unitprice', key: 'unitPrice', label: 'Unit Price', alwaysVisible: false },
-  { id: 'col-costprice', key: 'costPrice', label: 'Cost Price', alwaysVisible: false },
-  { id: 'col-supplier', key: 'supplier', label: 'Supplier', alwaysVisible: false },
-  { id: 'col-status', key: 'status', label: 'Status', alwaysVisible: true },
+  { id: 'col-name', key: 'name', labelKey: 'medicines.columnLabels.name', alwaysVisible: true },
+  { id: 'col-generic', key: 'genericName', labelKey: 'medicines.columnLabels.genericName', alwaysVisible: false },
+  { id: 'col-category', key: 'category', labelKey: 'medicines.columnLabels.category', alwaysVisible: false },
+  { id: 'col-manufacturer', key: 'manufacturer', labelKey: 'medicines.columnLabels.manufacturer', alwaysVisible: false },
+  { id: 'col-batches', key: 'batchCount', labelKey: 'medicines.columnLabels.batchCount', alwaysVisible: false },
+  { id: 'col-stock', key: 'stockQty', labelKey: 'medicines.columnLabels.stockQty', alwaysVisible: true },
+  { id: 'col-reorder', key: 'reorderLevel', labelKey: 'medicines.columnLabels.reorderLevel', alwaysVisible: false },
+  { id: 'col-unitprice', key: 'unitPrice', labelKey: 'medicines.columnLabels.unitPrice', alwaysVisible: false },
+  { id: 'col-costprice', key: 'costPrice', labelKey: 'medicines.columnLabels.costPrice', alwaysVisible: false },
+  { id: 'col-supplier', key: 'supplier', labelKey: 'medicines.columnLabels.supplier', alwaysVisible: false },
+  { id: 'col-status', key: 'status', labelKey: 'medicines.columnLabels.status', alwaysVisible: true },
 ];
 
 type SortKey = keyof Medicine;
@@ -293,6 +294,7 @@ function StatusBadge({
   onStatusChange: (id: string, s: Medicine['status']) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const { t } = useTranslation();
 
   const badgeClass: Record<Medicine['status'], string> = {
     active: 'badge-active',
@@ -300,23 +302,17 @@ function StatusBadge({
     out_of_stock: 'badge-out-of-stock',
     discontinued: 'badge-discontinued',
   };
-  const badgeLabel: Record<Medicine['status'], string> = {
-    active: 'Active',
-    low_stock: 'Low Stock',
-    out_of_stock: 'Out of Stock',
-    discontinued: 'Discontinued',
-  };
 
   return (
     <div className="relative inline-block">
       <button
         onClick={() => setOpen(!open)}
         className={`badge cursor-pointer select-none ${badgeClass[status]}`}
-        title="Click to change status"
+        title={t('medicines.clickToChangeStatus')}
       >
         {status === 'low_stock' && <AlertTriangle size={10} className="mr-1" />}
         {status === 'out_of_stock' && <X size={10} className="mr-1" />}
-        {badgeLabel[status]}
+        {t(`medicines.statusOptions.${status}`)}
       </button>
       {open && (
         <StatusChangeDropdown
@@ -357,6 +353,7 @@ function StockBar({ qty, reorder }: { qty: number; reorder: number }) {
 }
 
 export default function MedicineTable() {
+  const { t } = useTranslation();
   const [medicines, setMedicines] = useState<Medicine[]>([]);
   const [loading, setLoading] = useState(true);
   const [userRole, setUserRole] = useState<string | null>(null);
@@ -399,7 +396,7 @@ export default function MedicineTable() {
       console.error('Medicines load error:', error);
       // If API fails, use mock data
       setMedicines(MOCK_MEDICINES);
-      toast.error('Using offline data - ' + (error.message || 'Failed to load medicines'));
+      toast.error(t('medicines.messages.offlineWarning', { error: error.message || t('medicines.messages.loadFailed') }));
     } finally {
       setLoading(false);
     }
@@ -488,9 +485,9 @@ export default function MedicineTable() {
     try {
       await api.patchMedicine(id, { status });
       setMedicines((prev) => prev.map((m) => (m.id === id ? { ...m, status } : m)));
-      toast.success(`Status updated to "${status.replace('_', ' ')}"`);
+      toast.success(t('medicines.messages.statusUpdated', { status: t(`medicines.statusOptions.${status}`) }));
     } catch (error: any) {
-      toast.error(error.message || 'Failed to update status');
+      toast.error(error.message || t('medicines.messages.statusUpdateFailed'));
     }
   };
 
@@ -503,10 +500,10 @@ export default function MedicineTable() {
     try {
       await api.deleteMedicine(deleteTarget.id);
       setMedicines((prev) => prev.filter((m) => m.id !== deleteTarget.id));
-      toast.success(`${deleteTarget.name} removed from inventory`);
+      toast.success(t('medicines.messages.removed', { name: deleteTarget.name }));
       setDeleteTarget(null);
     } catch (error: any) {
-      toast.error(error.message || 'Failed to delete medicine');
+      toast.error(error.message || t('medicines.messages.deleteFailed'));
     }
   };
 
@@ -514,10 +511,10 @@ export default function MedicineTable() {
     try {
       await api.bulkDeleteMedicines([...selectedRows]);
       setMedicines((prev) => prev.filter((m) => !selectedRows.has(m.id)));
-      toast.success(`${selectedRows.size} medicines removed`);
+      toast.success(t('medicines.messages.bulkRemoved', { count: selectedRows.size }));
       setSelectedRows(new Set());
     } catch (error: any) {
-      toast.error(error.message || 'Failed to delete medicines');
+      toast.error(error.message || t('medicines.messages.bulkDeleteFailed'));
     }
   };
 
@@ -528,16 +525,16 @@ export default function MedicineTable() {
         setMedicines((prev) =>
           prev.map((m) => (m.id === editingMedicine.id ? { ...m, ...data } : m))
         );
-        toast.success(`${data.name} updated successfully`);
+        toast.success(t('medicines.messages.updated', { name: data.name || '' }));
       } else {
         const newMed = await api.createMedicine(data);
         setMedicines((prev) => [{ ...newMed, id: newMed._id }, ...prev]);
-        toast.success(`${data.name} added to inventory`);
+        toast.success(t('medicines.messages.added', { name: data.name || '' }));
       }
       setAddModalOpen(false);
       setEditingMedicine(null);
     } catch (error: any) {
-      toast.error(error.message || 'Operation failed');
+      toast.error(error.message || t('medicines.messages.operationFailed'));
     }
   };
 
@@ -562,30 +559,33 @@ export default function MedicineTable() {
       {/* Page header */}
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800">Medicine Management</h1>
+          <h1 className="text-2xl font-bold text-slate-800">{t('medicines.title')}</h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            {medicines.length} medicines · {medicines.filter((m) => m.status === 'low_stock').length} low stock ·{' '}
-            {medicines.filter((m) => m.status === 'out_of_stock').length} out of stock
+            {t('medicines.summary', {
+              total: medicines.length,
+              lowStock: medicines.filter((m) => m.status === 'low_stock').length,
+              outOfStock: medicines.filter((m) => m.status === 'out_of_stock').length,
+            })}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
-          <button className="btn-secondary text-xs px-3 py-2">Import CSV</button>
+          <button className="btn-secondary text-xs px-3 py-2">{t('medicines.importCsv')}</button>
           {canCreate(userRole || '', 'medicines') ? (
             <button
               onClick={() => { setEditingMedicine(null); setAddModalOpen(true); }}
               className="btn-primary flex items-center gap-1.5 text-xs px-3 py-2"
             >
               <Plus size={14} />
-              Add Medicine
+              {t('medicines.addMedicine')}
             </button>
           ) : (
             <button
               disabled
-              title="You don't have permission to add medicines"
+              title={t('medicines.noPermissionAdd')}
               className="btn-secondary flex items-center gap-1.5 text-xs px-3 py-2 opacity-50 cursor-not-allowed"
             >
               <Lock size={14} />
-              Add Medicine
+              {t('medicines.addMedicine')}
             </button>
           )}
         </div>
@@ -599,7 +599,7 @@ export default function MedicineTable() {
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-white" />
             <input
               type="text"
-              placeholder="Search medicines..."
+              placeholder={t('medicines.searchPlaceholder')}
               value={search}
               onChange={(e) => { setSearch(e.target.value); setCurrentPage(1); }}
               className="pl-9 py-2 text-sm w-full rounded-lg border-none text-white placeholder:text-white/70 focus:outline-none focus:ring-2 focus:ring-green-700"
@@ -618,7 +618,7 @@ export default function MedicineTable() {
                     ? 'bg-green-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-green-50 hover:text-green-700'
                 }`}
               >
-                {cat}
+                {cat === 'All' ? t('medicines.allOption') : cat}
               </button>
             ))}
           </div>
@@ -631,7 +631,7 @@ export default function MedicineTable() {
             }`}
           >
             <Filter size={13} />
-            Filters
+            {t('medicines.filters')}
             {(statusFilter !== 'All' || supplierFilter !== 'All') && (
               <span className="w-4 h-4 bg-teal-600 text-white rounded-full text-xs flex items-center justify-center font-bold">
                 {[statusFilter !== 'All', supplierFilter !== 'All'].filter(Boolean).length}
@@ -646,12 +646,12 @@ export default function MedicineTable() {
               className="btn-secondary flex items-center gap-1.5 text-xs py-2"
             >
               <Columns size={13} />
-              Columns
+              {t('medicines.columns')}
             </button>
             {columnPickerOpen && (
               <div className="absolute right-0 top-full mt-2 w-52 bg-white border border-slate-200 rounded-xl shadow-modal z-20 animate-fade-in p-2">
                 <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide px-2 py-1.5 mb-1">
-                  Visible Columns
+                  {t('medicines.visibleColumns')}
                 </p>
                 {ALL_COLUMNS.map((col) => (
                   <button
@@ -671,7 +671,7 @@ export default function MedicineTable() {
                     >
                       {visibleColumns.has(col.id) && <Check size={10} className="text-white" />}
                     </div>
-                    <span className="text-slate-700">{col.label}</span>
+                    <span className="text-slate-700">{t(col.labelKey)}</span>
                   </button>
                 ))}
               </div>
@@ -683,25 +683,37 @@ export default function MedicineTable() {
         {filterOpen && (
           <div className="flex flex-wrap gap-4 mt-4 pt-4 border-t border-slate-100 animate-slide-up">
             <div className="flex items-center gap-2">
-              <label className="text-xs font-medium text-slate-600 whitespace-nowrap">Status</label>
-              <div className="flex gap-1.5">
-                {STATUSES.map((s) => (
-                  <button
-                    key={`status-filter-${s}`}
-                    onClick={() => { setStatusFilter(s); setCurrentPage(1); }}
-                    className={`px-2.5 py-1 rounded-full text-xs font-medium transition-all ${
-                      statusFilter === s
-                        ? 'bg-teal-700 text-white' :'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
-                  >
-                    {s}
-                  </button>
-                ))}
+              <label className="text-xs font-medium text-slate-600 whitespace-nowrap">{t('medicines.statusLabel')}</label>
+              <div className="flex gap-1.5 flex-wrap">
+                {STATUSES.map((s) => {
+                  const statusLabelKey =
+                    s === 'All'
+                      ? 'medicines.allOption'
+                      : s === 'Active'
+                      ? 'medicines.statusOptions.active'
+                      : s === 'Low Stock'
+                      ? 'medicines.statusOptions.low_stock'
+                      : s === 'Out of Stock'
+                      ? 'medicines.statusOptions.out_of_stock'
+                      : 'medicines.statusOptions.discontinued';
+                  return (
+                    <button
+                      key={`status-filter-${s}`}
+                      onClick={() => { setStatusFilter(s); setCurrentPage(1); }}
+                      className={`px-2.5 py-1 rounded-full text-xs font-medium transition-all ${
+                        statusFilter === s
+                          ? 'bg-teal-700 text-white' :'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {t(statusLabelKey)}
+                    </button>
+                  );
+                })}
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <label className="text-xs font-medium text-slate-600 whitespace-nowrap">Supplier</label>
-              <div className="flex gap-1.5">
+              <label className="text-xs font-medium text-slate-600 whitespace-nowrap">{t('medicines.supplierLabel')}</label>
+              <div className="flex gap-1.5 flex-wrap">
                 {SUPPLIERS.map((s) => (
                   <button
                     key={`supplier-filter-${s}`}
@@ -711,7 +723,7 @@ export default function MedicineTable() {
                         ? 'bg-teal-700 text-white' :'bg-slate-100 text-slate-600 hover:bg-slate-200'
                     }`}
                   >
-                    {s}
+                    {s === 'All' ? t('medicines.allOption') : s}
                   </button>
                 ))}
               </div>
@@ -727,7 +739,7 @@ export default function MedicineTable() {
                 className="flex items-center gap-1 text-xs text-red-500 hover:text-red-600 font-medium transition-colors ml-auto"
               >
                 <X size={12} />
-                Clear all filters
+                {t('medicines.clearAllFilters')}
               </button>
             )}
           </div>
@@ -737,17 +749,17 @@ export default function MedicineTable() {
       {/* Bulk action bar */}
       {selectedRows.size > 0 && (
         <div className="bg-teal-700 text-white rounded-xl px-5 py-3 flex items-center gap-4 animate-slide-up shadow-lg">
-          <span className="text-sm font-medium">{selectedRows.size} medicines selected</span>
+          <span className="text-sm font-medium">{t('medicines.selectedCount', { count: selectedRows.size })}</span>
           <div className="flex items-center gap-2 ml-auto">
             <button className="text-xs bg-white/20 hover:bg-white/30 px-3 py-1.5 rounded-lg font-medium transition-colors">
-              Export Selected
+              {t('medicines.exportSelected')}
             </button>
             <button
               onClick={handleBulkDelete}
               className="text-xs bg-red-500 hover:bg-red-600 px-3 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-1.5"
             >
               <Trash2 size={12} />
-              Delete Selected
+              {t('medicines.deleteSelected')}
             </button>
             <button
               onClick={() => setSelectedRows(new Set())}
@@ -780,12 +792,12 @@ export default function MedicineTable() {
                     onClick={() => handleSort(col.key as SortKey)}
                   >
                     <div className="flex items-center gap-1.5">
-                      {col.label}
+                      {t(col.labelKey)}
                       <SortIcon colKey={col.key as SortKey} />
                     </div>
                   </th>
                 ))}
-                <th className="table-header w-24 text-right">Actions</th>
+                <th className="table-header w-24 text-right">{t('medicines.columnLabels.actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -800,9 +812,9 @@ export default function MedicineTable() {
                         <Package size={24} className="text-slate-400" />
                       </div>
                       <div>
-                        <p className="text-sm font-semibold text-slate-700">No medicines found</p>
+                        <p className="text-sm font-semibold text-slate-700">{t('medicines.emptyTitle')}</p>
                         <p className="text-xs text-slate-400 mt-1">
-                          Try adjusting your search or filters, or add a new medicine
+                          {t('medicines.emptySubtitle')}
                         </p>
                       </div>
                       <button
@@ -810,7 +822,7 @@ export default function MedicineTable() {
                         className="btn-primary text-xs px-4 py-2 flex items-center gap-1.5"
                       >
                         <Plus size={13} />
-                        Add Medicine
+                        {t('medicines.addMedicine')}
                       </button>
                     </div>
                   </td>
@@ -836,7 +848,7 @@ export default function MedicineTable() {
         {/* Pagination */}
         <div className="flex items-center justify-between px-5 py-3.5 border-t border-slate-100 bg-slate-50/50">
           <div className="flex items-center gap-2 text-xs text-slate-500">
-            <span>Show</span>
+            <span>{t('medicines.show')}</span>
             <select
               value={itemsPerPage}
               onChange={(e) => { setItemsPerPage(Number(e.target.value)); setCurrentPage(1); }}
@@ -846,7 +858,7 @@ export default function MedicineTable() {
                 <option key={`per-page-${n}`} value={n}>{n}</option>
               ))}
             </select>
-            <span>per page · {filtered.length} total results</span>
+            <span>{t('medicines.perPageTotal', { total: filtered.length })}</span>
           </div>
 
           <div className="flex items-center gap-1">
@@ -927,6 +939,7 @@ function MedicineRow({
 }) {
   const [hovered, setHovered] = useState(false);
   const [userRole, setUserRole] = useState<string | null>(null);
+  const { t } = useTranslation();
 
   useEffect(() => {
     setUserRole(getUserRole());
@@ -973,7 +986,7 @@ function MedicineRow({
           <div className="flex items-center gap-1.5">
             <span className="font-mono text-sm tabular-nums text-slate-700">{medicine.batchCount}</span>
             {medicine.batchCount > 0 && (
-              <span className="text-xs text-slate-400">batches</span>
+              <span className="text-xs text-slate-400">{t('medicines.batchesUnit')}</span>
             )}
           </div>
         </td>
@@ -1017,14 +1030,14 @@ function MedicineRow({
           {canUpdate(userRole || '', 'medicines') && (
             <button
               onClick={onEdit}
-              title="Edit medicine"
+              title={t('medicines.editMedicineTooltip')}
               className="p-1.5 rounded-lg hover:bg-teal-50 text-slate-400 hover:text-teal-600 transition-colors"
             >
               <Pencil size={14} />
             </button>
           )}
           <button
-            title="View batches"
+            title={t('medicines.viewBatchesTooltip')}
             className="p-1.5 rounded-lg hover:bg-blue-50 text-slate-400 hover:text-blue-600 transition-colors"
           >
             <Eye size={14} />
@@ -1032,7 +1045,7 @@ function MedicineRow({
           {canDelete(userRole || '', 'medicines') ? (
             <button
               onClick={onDelete}
-              title="Delete medicine — this cannot be undone"
+              title={t('medicines.deleteMedicineTooltip')}
               className="p-1.5 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 transition-colors"
             >
               <Trash2 size={14} />
@@ -1040,7 +1053,7 @@ function MedicineRow({
           ) : (
             <button
               disabled
-              title="You don't have permission to delete medicines"
+              title={t('medicines.noPermissionDelete')}
               className="p-1.5 rounded-lg text-slate-300 cursor-not-allowed"
             >
               <Lock size={12} />

@@ -3,6 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const connectDB = require('./config/database');
 const notificationScheduler = require('./services/notificationScheduler');
+const { localeMiddleware } = require('./utils/i18n');
 
 // Import routes
 const authRoutes = require('./routes/auth');
@@ -51,6 +52,7 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 app.use(express.json());
+app.use(localeMiddleware);
 
 // Register routes
 app.use('/api/auth', authRoutes);

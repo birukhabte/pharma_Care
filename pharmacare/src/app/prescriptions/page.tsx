@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import AppLayout from '@/components/AppLayout';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
+import { useTranslation } from '@/i18n';
 import { 
   FileText, 
   Plus, 
@@ -130,6 +131,7 @@ const MOCK_PRESCRIPTIONS: Prescription[] = [
 ];
 
 export default function PrescriptionPage() {
+  const { t, locale } = useTranslation();
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -168,7 +170,7 @@ export default function PrescriptionPage() {
         dispensedAt: p.filledDate ? new Date(p.filledDate).toLocaleString() : undefined,
       })));
     } catch (error: any) {
-      toast.error('Using offline data - ' + (error.message || 'Failed to load prescriptions'));
+      toast.error(t('prescriptions.offlineWarning', { error: error.message || t('prescriptions.loadFailed') }));
       setPrescriptions(MOCK_PRESCRIPTIONS);
     } finally {
       setLoading(false);
@@ -214,7 +216,7 @@ export default function PrescriptionPage() {
     return (
       <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium border ${badges[status] || 'bg-gray-100 text-gray-700 border-gray-200'}`}>
         {icons[status] || <Clock size={12} />}
-        {labels[status] || status}
+        {t(`prescriptions.statuses.${status}`)}
       </span>
     );
   };
@@ -223,16 +225,19 @@ export default function PrescriptionPage() {
     <AppLayout>
       <div className="p-6 space-y-6">
         {/* Header */}
-        <div className="flex items-start justify-between">
+        <div className="flex items-start justify-between flex-wrap gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-800">Prescription Management</h1>
+            <h1 className="text-2xl font-bold text-slate-800">{t('prescriptions.title')}</h1>
             <p className="text-sm text-slate-500 mt-0.5">
-              {prescriptions.length} prescriptions · {prescriptions.filter(p => p.status === 'pending').length} pending
+              {t('prescriptions.summary', {
+                total: prescriptions.length,
+                pending: prescriptions.filter(p => p.status === 'pending').length,
+              })}
             </p>
           </div>
           <button className="btn-primary flex items-center gap-2">
             <Plus size={16} />
-            New Prescription
+            {t('prescriptions.newPrescription')}
           </button>
         </div>
 
@@ -244,7 +249,7 @@ export default function PrescriptionPage() {
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
-                placeholder="Search by prescription no, patient, or doctor..."
+                placeholder={t('prescriptions.searchPlaceholder')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="form-input pl-9 py-2 text-sm w-full"
@@ -252,7 +257,7 @@ export default function PrescriptionPage() {
             </div>
 
             {/* Status Filter */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               {['All', 'Pending', 'Dispensed', 'Partial', 'Cancelled', 'Filled'].map((status) => (
                 <button
                   key={status}
@@ -263,7 +268,7 @@ export default function PrescriptionPage() {
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                   }`}
                 >
-                  {status}
+                  {t(`prescriptions.statuses.${status.toLowerCase()}`)}
                 </button>
               ))}
             </div>
@@ -289,7 +294,7 @@ export default function PrescriptionPage() {
                       </span>
                     </div>
                     <p className="text-xs text-slate-500">
-                      {new Date(rx.date).toLocaleDateString('en-ET', { 
+                      {new Date(rx.date).toLocaleDateString(locale === 'am' ? 'am-ET' : 'en-US', { 
                         year: 'numeric', 
                         month: 'short', 
                         day: 'numeric' 
@@ -305,7 +310,7 @@ export default function PrescriptionPage() {
                     <User size={14} className="text-slate-400" />
                     <span className="text-sm font-medium text-slate-700">{rx.patientName}</span>
                     <span className="text-xs text-slate-400">
-                      {rx.patientAge}y, {rx.patientGender}
+                      {t('prescriptions.ageYearsShort', { age: rx.patientAge })}, {rx.patientGender.toLowerCase() === 'female' ? t('prescriptions.modal.genderFemale') : t('prescriptions.modal.genderMale')}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
@@ -320,7 +325,9 @@ export default function PrescriptionPage() {
                   <div className="flex items-center gap-2 mb-2">
                     <Pill size={14} className="text-teal-600" />
                     <span className="text-xs font-semibold text-slate-700">
-                      {rx.medicines.length} Medicine{rx.medicines.length > 1 ? 's' : ''}
+                      {rx.medicines.length > 1
+                        ? t('prescriptions.medicineCountPlural', { count: rx.medicines.length })
+                        : t('prescriptions.medicineCount', { count: rx.medicines.length })}
                     </span>
                   </div>
                   <div className="space-y-1">
@@ -331,7 +338,7 @@ export default function PrescriptionPage() {
                     ))}
                     {rx.medicines.length > 2 && (
                       <div className="text-xs text-teal-600 font-medium">
-                        +{rx.medicines.length - 2} more
+                        {t('prescriptions.moreMedicines', { count: rx.medicines.length - 2 })}
                       </div>
                     )}
                   </div>
@@ -340,7 +347,7 @@ export default function PrescriptionPage() {
                 {/* Footer */}
                 {rx.status === 'dispensed' && rx.dispensedBy && (
                   <div className="text-xs text-slate-500 border-t border-slate-100 pt-3">
-                    Dispensed by {rx.dispensedBy} on {rx.dispensedAt}
+                    {t('prescriptions.dispensedBy', { name: rx.dispensedBy, date: rx.dispensedAt || '' })}
                   </div>
                 )}
                 {rx.notes && (
@@ -358,9 +365,9 @@ export default function PrescriptionPage() {
         {filteredPrescriptions.length === 0 && (
           <div className="bg-white rounded-xl border border-slate-200 shadow-card p-12 text-center">
             <FileText size={48} className="mx-auto text-slate-300 mb-4" />
-            <h3 className="text-lg font-semibold text-slate-700 mb-2">No prescriptions found</h3>
+            <h3 className="text-lg font-semibold text-slate-700 mb-2">{t('prescriptions.emptyTitle')}</h3>
             <p className="text-sm text-slate-500">
-              Try adjusting your search or filters
+              {t('prescriptions.emptySubtitle')}
             </p>
           </div>
         )}
@@ -376,14 +383,14 @@ export default function PrescriptionPage() {
               {/* Modal Header */}
               <div className="sticky top-0 bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between">
                 <div>
-                  <h2 className="text-lg font-bold text-slate-800">Prescription Details</h2>
+                  <h2 className="text-lg font-bold text-slate-800">{t('prescriptions.modal.title')}</h2>
                   <p className="text-sm text-slate-500">{selectedPrescription.prescriptionNo}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <button className="p-2 rounded-lg hover:bg-slate-100 transition-colors" title="Print">
+                  <button className="p-2 rounded-lg hover:bg-slate-100 transition-colors" title={t('prescriptions.modal.print')}>
                     <Printer size={18} className="text-slate-600" />
                   </button>
-                  <button className="p-2 rounded-lg hover:bg-slate-100 transition-colors" title="Download">
+                  <button className="p-2 rounded-lg hover:bg-slate-100 transition-colors" title={t('prescriptions.modal.download')}>
                     <Download size={18} className="text-slate-600" />
                   </button>
                   <button
@@ -399,45 +406,47 @@ export default function PrescriptionPage() {
               <div className="p-6 space-y-6">
                 {/* Status */}
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-slate-600">Status</span>
+                  <span className="text-sm font-medium text-slate-600">{t('prescriptions.modal.status')}</span>
                   {getStatusBadge(selectedPrescription.status)}
                 </div>
 
                 {/* Patient Information */}
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-700 mb-3">Patient Information</h3>
+                  <h3 className="text-sm font-semibold text-slate-700 mb-3">{t('prescriptions.modal.patientInfo')}</h3>
                   <div className="bg-slate-50 rounded-lg p-4 space-y-2">
                     <div className="flex justify-between">
-                      <span className="text-sm text-slate-600">Name</span>
+                      <span className="text-sm text-slate-600">{t('prescriptions.modal.name')}</span>
                       <span className="text-sm font-medium text-slate-800">{selectedPrescription.patientName}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-sm text-slate-600">Age</span>
-                      <span className="text-sm font-medium text-slate-800">{selectedPrescription.patientAge} years</span>
+                      <span className="text-sm text-slate-600">{t('prescriptions.modal.age')}</span>
+                      <span className="text-sm font-medium text-slate-800">{t('prescriptions.modal.ageYears', { age: selectedPrescription.patientAge })}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-sm text-slate-600">Gender</span>
-                      <span className="text-sm font-medium text-slate-800">{selectedPrescription.patientGender}</span>
+                      <span className="text-sm text-slate-600">{t('prescriptions.modal.gender')}</span>
+                      <span className="text-sm font-medium text-slate-800">
+                        {selectedPrescription.patientGender.toLowerCase() === 'female' ? t('prescriptions.modal.genderFemale') : t('prescriptions.modal.genderMale')}
+                      </span>
                     </div>
                   </div>
                 </div>
 
                 {/* Doctor Information */}
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-700 mb-3">Prescribing Doctor</h3>
+                  <h3 className="text-sm font-semibold text-slate-700 mb-3">{t('prescriptions.modal.prescribingDoctor')}</h3>
                   <div className="bg-slate-50 rounded-lg p-4 space-y-2">
                     <div className="flex justify-between">
-                      <span className="text-sm text-slate-600">Name</span>
+                      <span className="text-sm text-slate-600">{t('prescriptions.modal.name')}</span>
                       <span className="text-sm font-medium text-slate-800">{selectedPrescription.doctorName}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-sm text-slate-600">License No.</span>
+                      <span className="text-sm text-slate-600">{t('prescriptions.modal.licenseNo')}</span>
                       <span className="text-sm font-mono text-slate-800">{selectedPrescription.doctorLicense}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-sm text-slate-600">Date</span>
+                      <span className="text-sm text-slate-600">{t('prescriptions.modal.date')}</span>
                       <span className="text-sm font-medium text-slate-800">
-                        {new Date(selectedPrescription.date).toLocaleDateString('en-ET', {
+                        {new Date(selectedPrescription.date).toLocaleDateString(locale === 'am' ? 'am-ET' : 'en-US', {
                           year: 'numeric',
                           month: 'long',
                           day: 'numeric'
@@ -449,25 +458,25 @@ export default function PrescriptionPage() {
 
                 {/* Medicines */}
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-700 mb-3">Prescribed Medicines</h3>
+                  <h3 className="text-sm font-semibold text-slate-700 mb-3">{t('prescriptions.modal.prescribedMedicines')}</h3>
                   <div className="space-y-3">
                     {selectedPrescription.medicines.map((med, idx) => (
                       <div key={idx} className="border border-slate-200 rounded-lg p-4">
                         <div className="flex items-start justify-between mb-2">
                           <h4 className="font-semibold text-slate-800">{med.name}</h4>
-                          <span className="text-sm font-mono text-teal-600">Qty: {med.quantity}</span>
+                          <span className="text-sm font-mono text-teal-600">{t('prescriptions.modal.qty', { qty: med.quantity })}</span>
                         </div>
                         <div className="grid grid-cols-2 gap-2 text-sm">
                           <div>
-                            <span className="text-slate-500">Dosage:</span>
+                            <span className="text-slate-500">{t('prescriptions.modal.dosage')}</span>
                             <span className="ml-2 text-slate-700">{med.dosage}</span>
                           </div>
                           <div>
-                            <span className="text-slate-500">Frequency:</span>
+                            <span className="text-slate-500">{t('prescriptions.modal.frequency')}</span>
                             <span className="ml-2 text-slate-700">{med.frequency}</span>
                           </div>
                           <div className="col-span-2">
-                            <span className="text-slate-500">Duration:</span>
+                            <span className="text-slate-500">{t('prescriptions.modal.duration')}</span>
                             <span className="ml-2 text-slate-700">{med.duration}</span>
                           </div>
                         </div>
@@ -479,7 +488,7 @@ export default function PrescriptionPage() {
                 {/* Notes */}
                 {selectedPrescription.notes && (
                   <div>
-                    <h3 className="text-sm font-semibold text-slate-700 mb-3">Notes</h3>
+                    <h3 className="text-sm font-semibold text-slate-700 mb-3">{t('prescriptions.modal.notes')}</h3>
                     <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
                       <p className="text-sm text-amber-800">{selectedPrescription.notes}</p>
                     </div>
@@ -489,14 +498,14 @@ export default function PrescriptionPage() {
                 {/* Dispensing Info */}
                 {selectedPrescription.status === 'dispensed' && selectedPrescription.dispensedBy && (
                   <div>
-                    <h3 className="text-sm font-semibold text-slate-700 mb-3">Dispensing Information</h3>
+                    <h3 className="text-sm font-semibold text-slate-700 mb-3">{t('prescriptions.modal.dispensingInfo')}</h3>
                     <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 space-y-2">
                       <div className="flex justify-between">
-                        <span className="text-sm text-emerald-700">Dispensed by</span>
+                        <span className="text-sm text-emerald-700">{t('prescriptions.modal.dispensedByLabel')}</span>
                         <span className="text-sm font-medium text-emerald-800">{selectedPrescription.dispensedBy}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-sm text-emerald-700">Date & Time</span>
+                        <span className="text-sm text-emerald-700">{t('prescriptions.modal.dateTime')}</span>
                         <span className="text-sm font-medium text-emerald-800">{selectedPrescription.dispensedAt}</span>
                       </div>
                     </div>
@@ -507,10 +516,10 @@ export default function PrescriptionPage() {
                 {selectedPrescription.status === 'pending' && (
                   <div className="flex gap-3 pt-4 border-t border-slate-200">
                     <button className="btn-primary flex-1">
-                      Dispense Prescription
+                      {t('prescriptions.modal.dispenseButton')}
                     </button>
                     <button className="btn-secondary">
-                      Mark as Partial
+                      {t('prescriptions.modal.markPartialButton')}
                     </button>
                   </div>
                 )}

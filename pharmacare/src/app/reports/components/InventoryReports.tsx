@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import TablePagination from '@/components/ui/TablePagination';
+import { useTranslation } from '@/i18n';
 import {
   Package,
   AlertTriangle,
@@ -145,6 +146,7 @@ const MOCK_MOVEMENTS: StockMovement[] = [
 ];
 
 export default function InventoryReports() {
+  const { t, locale } = useTranslation();
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterCategory, setFilterCategory] = useState<string>('all');
   const [currentPage, setCurrentPage] = useState(1);
@@ -225,7 +227,7 @@ export default function InventoryReports() {
         <div className="bg-white rounded-xl border border-slate-200 p-4">
           <div className="flex items-center gap-3 mb-2">
             <Package size={20} className="text-slate-600" />
-            <span className="text-sm font-medium text-slate-600">Total Items</span>
+            <span className="text-sm font-medium text-slate-600">{t('reports.inventory.totalItems')}</span>
           </div>
           <p className="text-2xl font-bold text-slate-800">{inventoryStats.total}</p>
         </div>
@@ -233,7 +235,7 @@ export default function InventoryReports() {
         <div className="bg-white rounded-xl border border-slate-200 p-4">
           <div className="flex items-center gap-3 mb-2">
             <CheckCircle size={20} className="text-emerald-600" />
-            <span className="text-sm font-medium text-slate-600">In Stock</span>
+            <span className="text-sm font-medium text-slate-600">{t('reports.inventory.inStock')}</span>
           </div>
           <p className="text-2xl font-bold text-emerald-600">{inventoryStats.inStock}</p>
         </div>
@@ -241,7 +243,7 @@ export default function InventoryReports() {
         <div className="bg-white rounded-xl border border-slate-200 p-4">
           <div className="flex items-center gap-3 mb-2">
             <AlertTriangle size={20} className="text-amber-600" />
-            <span className="text-sm font-medium text-slate-600">Low Stock</span>
+            <span className="text-sm font-medium text-slate-600">{t('reports.inventory.lowStock')}</span>
           </div>
           <p className="text-2xl font-bold text-amber-600">{inventoryStats.lowStock}</p>
         </div>
@@ -249,7 +251,7 @@ export default function InventoryReports() {
         <div className="bg-white rounded-xl border border-slate-200 p-4">
           <div className="flex items-center gap-3 mb-2">
             <XCircle size={20} className="text-red-600" />
-            <span className="text-sm font-medium text-slate-600">Out of Stock</span>
+            <span className="text-sm font-medium text-slate-600">{t('reports.inventory.outOfStock')}</span>
           </div>
           <p className="text-2xl font-bold text-red-600">{inventoryStats.outOfStock}</p>
         </div>
@@ -257,7 +259,7 @@ export default function InventoryReports() {
         <div className="bg-white rounded-xl border border-slate-200 p-4">
           <div className="flex items-center gap-3 mb-2">
             <Clock size={20} className="text-orange-600" />
-            <span className="text-sm font-medium text-slate-600">Expiring Soon</span>
+            <span className="text-sm font-medium text-slate-600">{t('reports.inventory.expiringSoon')}</span>
           </div>
           <p className="text-2xl font-bold text-orange-600">{inventoryStats.expiringSoon}</p>
         </div>
@@ -265,7 +267,7 @@ export default function InventoryReports() {
         <div className="bg-white rounded-xl border border-slate-200 p-4">
           <div className="flex items-center gap-3 mb-2">
             <XCircle size={20} className="text-red-700" />
-            <span className="text-sm font-medium text-slate-600">Expired</span>
+            <span className="text-sm font-medium text-slate-600">{t('reports.inventory.expired')}</span>
           </div>
           <p className="text-2xl font-bold text-red-700">{inventoryStats.expired}</p>
         </div>
@@ -276,29 +278,29 @@ export default function InventoryReports() {
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-2">
             <Filter size={16} className="text-slate-400" />
-            <span className="text-sm font-medium text-slate-600">Status:</span>
+            <span className="text-sm font-medium text-slate-600">{t('reports.inventory.statusLabel')}</span>
             <select
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
               className="text-sm border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-teal-500"
             >
-              <option value="all">All Status</option>
-              <option value="in-stock">In Stock</option>
-              <option value="low-stock">Low Stock</option>
-              <option value="out-of-stock">Out of Stock</option>
-              <option value="expiring-soon">Expiring Soon</option>
-              <option value="expired">Expired</option>
+              <option value="all">{t('reports.inventory.allStatus')}</option>
+              <option value="in-stock">{t('reports.inventory.inStock')}</option>
+              <option value="low-stock">{t('reports.inventory.lowStock')}</option>
+              <option value="out-of-stock">{t('reports.inventory.outOfStock')}</option>
+              <option value="expiring-soon">{t('reports.inventory.expiringSoon')}</option>
+              <option value="expired">{t('reports.inventory.expired')}</option>
             </select>
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-sm font-medium text-slate-600">Category:</span>
+            <span className="text-sm font-medium text-slate-600">{t('reports.inventory.categoryLabel')}</span>
             <select
               value={filterCategory}
               onChange={(e) => setFilterCategory(e.target.value)}
               className="text-sm border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-teal-500"
             >
-              <option value="all">All Categories</option>
+              <option value="all">{t('reports.inventory.allCategories')}</option>
               <option value="Analgesics">Analgesics</option>
               <option value="Antibiotics">Antibiotics</option>
               <option value="Cardiovascular">Cardiovascular</option>
@@ -312,18 +314,18 @@ export default function InventoryReports() {
         {/* Current Stock Levels */}
         <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200">
           <div className="px-6 py-4 border-b border-slate-100">
-            <h3 className="text-lg font-semibold text-slate-800">Current Stock Levels</h3>
-            <p className="text-sm text-slate-500">Real-time inventory status</p>
+            <h3 className="text-lg font-semibold text-slate-800">{t('reports.inventory.currentStockLevels')}</h3>
+            <p className="text-sm text-slate-500">{t('reports.inventory.realtimeStatus')}</p>
           </div>
           
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead className="bg-slate-50 border-b border-slate-100">
                 <tr>
-                  <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">Medicine</th>
-                  <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">Stock Level</th>
-                  <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">Expiry</th>
-                  <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">Status</th>
+                  <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">{t('reports.inventory.medicine')}</th>
+                  <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">{t('reports.inventory.stockLevel')}</th>
+                  <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">{t('reports.inventory.expiry')}</th>
+                  <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">{t('reports.inventory.status')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
@@ -336,7 +338,7 @@ export default function InventoryReports() {
                         <p className="font-medium text-slate-800">{item.name}</p>
                         <p className="text-sm text-slate-500">{item.category}</p>
                         {item.batchNumber && (
-                          <p className="text-xs text-slate-400 font-mono">Batch: {item.batchNumber}</p>
+                          <p className="text-xs text-slate-400 font-mono">{t('reports.inventory.batchPrefix', { batch: item.batchNumber })}</p>
                         )}
                       </div>
                     </td>
@@ -348,7 +350,7 @@ export default function InventoryReports() {
                               {item.currentStock} / {item.maxStock}
                             </span>
                             <span className="text-xs text-slate-500">
-                              Min: {item.minStock}
+                              {t('reports.inventory.minPrefix', { min: item.minStock })}
                             </span>
                           </div>
                           <div className="w-full bg-slate-100 rounded-full h-2">
@@ -370,21 +372,21 @@ export default function InventoryReports() {
                       {item.expiryDate ? (
                         <div>
                           <p className="text-sm text-slate-800">
-                            {new Date(item.expiryDate).toLocaleDateString('en-ET')}
+                            {new Date(item.expiryDate).toLocaleDateString(locale === 'am' ? 'am-ET' : 'en-US')}
                           </p>
                           <p className="text-xs text-slate-500">
-                            {Math.ceil((new Date(item.expiryDate).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24))} days
+                            {t('reports.inventory.daysCount', { days: Math.ceil((new Date(item.expiryDate).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24)) })}
                           </p>
                         </div>
                       ) : (
-                        <span className="text-sm text-slate-400">N/A</span>
+                        <span className="text-sm text-slate-400">{t('common.na')}</span>
                       )}
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2">
                         {getStatusIcon(item.status)}
                         <span className={`px-2 py-1 rounded-full text-xs font-medium border ${getStatusBadge(item.status)}`}>
-                          {item.status.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                          {t(`reports.inventory.statuses.${item.status}`)}
                         </span>
                       </div>
                     </td>
@@ -410,8 +412,8 @@ export default function InventoryReports() {
         {/* Recent Stock Movements */}
         <div className="bg-white rounded-xl border border-slate-200">
           <div className="px-6 py-4 border-b border-slate-100">
-            <h3 className="text-lg font-semibold text-slate-800">Recent Movements</h3>
-            <p className="text-sm text-slate-500">Stock in/out history</p>
+            <h3 className="text-lg font-semibold text-slate-800">{t('reports.inventory.recentMovements')}</h3>
+            <p className="text-sm text-slate-500">{t('reports.inventory.stockInOutHistory')}</p>
           </div>
           
           <div className="p-6 space-y-4">

@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import TablePagination from '@/components/ui/TablePagination';
+import { useTranslation } from '@/i18n';
 import {
   Clock,
   AlertTriangle,
@@ -115,6 +116,7 @@ const MOCK_BATCHES: BatchInfo[] = [
 ];
 
 export default function ExpiryReports() {
+  const { t, locale } = useTranslation();
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterCategory, setFilterCategory] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'expiry' | 'value' | 'quantity'>('expiry');
@@ -192,20 +194,14 @@ export default function ExpiryReports() {
   };
 
   const getStatusLabel = (status: string) => {
-    const labels = {
-      'expired': 'Expired',
-      'expiring-soon': 'Expiring Soon',
-      'expiring-this-month': 'Expiring This Month',
-      'good': 'Good'
-    };
-    return labels[status as keyof typeof labels] || status;
+    return t(`reports.expiry.statuses.${status}`);
   };
 
   const getDaysText = (days: number) => {
-    if (days < 0) return `Expired ${Math.abs(days)} days ago`;
-    if (days === 0) return 'Expires today';
-    if (days === 1) return 'Expires tomorrow';
-    return `Expires in ${days} days`;
+    if (days < 0) return t('reports.expiry.expiredDaysAgo', { days: Math.abs(days) });
+    if (days === 0) return t('reports.expiry.expiresToday');
+    if (days === 1) return t('reports.expiry.expiresTomorrow');
+    return t('reports.expiry.expiresInDays', { days });
   };
 
   return (
@@ -218,13 +214,13 @@ export default function ExpiryReports() {
               <XCircle size={24} className="text-red-600" />
             </div>
             <span className="text-xs font-semibold text-red-600 bg-red-100 px-2 py-1 rounded-full">
-              Critical
+              {t('reports.expiry.critical')}
             </span>
           </div>
-          <h3 className="text-sm font-medium text-slate-500 uppercase tracking-wide">Expired Items</h3>
+          <h3 className="text-sm font-medium text-slate-500 uppercase tracking-wide">{t('reports.expiry.expiredItems')}</h3>
           <p className="text-2xl font-bold text-red-600 mt-1">{expiryStats.expired}</p>
           <p className="text-xs text-slate-500 mt-2">
-            Value: Br {expiryStats.totalExpiredValue.toLocaleString()}
+            {t('reports.expiry.valuePrefix', { amount: `${t('common.currency')} ${expiryStats.totalExpiredValue.toLocaleString()}` })}
           </p>
         </div>
 
@@ -234,13 +230,13 @@ export default function ExpiryReports() {
               <AlertTriangle size={24} className="text-orange-600" />
             </div>
             <span className="text-xs font-semibold text-orange-600 bg-orange-100 px-2 py-1 rounded-full">
-              Urgent
+              {t('reports.expiry.urgent')}
             </span>
           </div>
-          <h3 className="text-sm font-medium text-slate-500 uppercase tracking-wide">Expiring Soon</h3>
+          <h3 className="text-sm font-medium text-slate-500 uppercase tracking-wide">{t('reports.expiry.expiringSoon')}</h3>
           <p className="text-2xl font-bold text-orange-600 mt-1">{expiryStats.expiringSoon}</p>
           <p className="text-xs text-slate-500 mt-2">
-            Value: Br {expiryStats.totalExpiringSoonValue.toLocaleString()}
+            {t('reports.expiry.valuePrefix', { amount: `${t('common.currency')} ${expiryStats.totalExpiringSoonValue.toLocaleString()}` })}
           </p>
         </div>
 
@@ -250,12 +246,12 @@ export default function ExpiryReports() {
               <Clock size={24} className="text-amber-600" />
             </div>
             <span className="text-xs font-semibold text-amber-600 bg-amber-100 px-2 py-1 rounded-full">
-              Watch
+              {t('reports.expiry.watch')}
             </span>
           </div>
-          <h3 className="text-sm font-medium text-slate-500 uppercase tracking-wide">This Month</h3>
+          <h3 className="text-sm font-medium text-slate-500 uppercase tracking-wide">{t('reports.expiry.thisMonth')}</h3>
           <p className="text-2xl font-bold text-amber-600 mt-1">{expiryStats.expiringThisMonth}</p>
-          <p className="text-xs text-slate-500 mt-2">Next 30 days</p>
+          <p className="text-xs text-slate-500 mt-2">{t('reports.expiry.next30Days')}</p>
         </div>
 
         <div className="bg-white rounded-xl border border-slate-200 p-6">
@@ -264,11 +260,11 @@ export default function ExpiryReports() {
               <Package size={24} className="text-slate-600" />
             </div>
           </div>
-          <h3 className="text-sm font-medium text-slate-500 uppercase tracking-wide">Total at Risk</h3>
+          <h3 className="text-sm font-medium text-slate-500 uppercase tracking-wide">{t('reports.expiry.totalAtRisk')}</h3>
           <p className="text-2xl font-bold text-slate-800 mt-1">
-            Br {expiryStats.totalAtRiskValue.toLocaleString()}
+            {t('common.currency')} {expiryStats.totalAtRiskValue.toLocaleString()}
           </p>
-          <p className="text-xs text-slate-500 mt-2">Financial impact</p>
+          <p className="text-xs text-slate-500 mt-2">{t('reports.expiry.financialImpact')}</p>
         </div>
       </div>
 
@@ -278,29 +274,29 @@ export default function ExpiryReports() {
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex items-center gap-2">
               <Filter size={16} className="text-slate-400" />
-              <span className="text-sm font-medium text-slate-600">Status:</span>
+              <span className="text-sm font-medium text-slate-600">{t('reports.expiry.statusLabel')}</span>
               <select
                 value={filterStatus}
                 onChange={(e) => setFilterStatus(e.target.value)}
                 className="text-sm border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-teal-500"
               >
-                <option value="all">All Status</option>
-                <option value="expired">Expired</option>
-                <option value="expiring-soon">Expiring Soon</option>
-                <option value="expiring-this-month">This Month</option>
+                <option value="all">{t('reports.expiry.allStatus')}</option>
+                <option value="expired">{t('reports.expiry.statuses.expired')}</option>
+                <option value="expiring-soon">{t('reports.expiry.expiringSoon')}</option>
+                <option value="expiring-this-month">{t('reports.expiry.thisMonth')}</option>
               </select>
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-sm font-medium text-slate-600">Sort by:</span>
+              <span className="text-sm font-medium text-slate-600">{t('reports.expiry.sortByLabel')}</span>
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as any)}
                 className="text-sm border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-teal-500"
               >
-                <option value="expiry">Expiry Date</option>
-                <option value="value">Cost Value</option>
-                <option value="quantity">Quantity</option>
+                <option value="expiry">{t('reports.expiry.sortExpiry')}</option>
+                <option value="value">{t('reports.expiry.sortValue')}</option>
+                <option value="quantity">{t('reports.expiry.sortQuantity')}</option>
               </select>
             </div>
           </div>
@@ -308,7 +304,7 @@ export default function ExpiryReports() {
           <div className="flex items-center gap-2">
             <button className="btn-secondary flex items-center gap-2 text-sm">
               <Download size={16} />
-              Export Report
+              {t('reports.expiry.exportReport')}
             </button>
           </div>
         </div>
@@ -317,21 +313,21 @@ export default function ExpiryReports() {
       {/* Expiry Items Table */}
       <div className="bg-white rounded-xl border border-slate-200">
         <div className="px-6 py-4 border-b border-slate-100">
-          <h3 className="text-lg font-semibold text-slate-800">Expiry Tracking</h3>
-          <p className="text-sm text-slate-500">Medicines requiring immediate attention</p>
+          <h3 className="text-lg font-semibold text-slate-800">{t('reports.expiry.expiryTracking')}</h3>
+          <p className="text-sm text-slate-500">{t('reports.expiry.immediateAttention')}</p>
         </div>
         
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead className="bg-slate-50 border-b border-slate-100">
               <tr>
-                <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">Medicine</th>
-                <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">Batch Info</th>
-                <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">Quantity</th>
-                <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">Expiry Date</th>
-                <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">Cost Value</th>
-                <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">Status</th>
-                <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">Actions</th>
+                <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">{t('reports.expiry.medicine')}</th>
+                <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">{t('reports.expiry.batchInfo')}</th>
+                <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">{t('reports.expiry.quantity')}</th>
+                <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">{t('reports.expiry.expiryDate')}</th>
+                <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">{t('reports.expiry.costValue')}</th>
+                <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">{t('reports.expiry.status')}</th>
+                <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">{t('reports.expiry.actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
@@ -354,13 +350,13 @@ export default function ExpiryReports() {
                   </td>
                   <td className="px-6 py-4">
                     <span className="text-sm font-semibold text-slate-800">
-                      {item.quantity} units
+                      {t('reports.expiry.unitsCount', { count: item.quantity })}
                     </span>
                   </td>
                   <td className="px-6 py-4">
                     <div>
                       <p className="text-sm text-slate-800">
-                        {new Date(item.expiryDate).toLocaleDateString('en-ET')}
+                        {new Date(item.expiryDate).toLocaleDateString(locale === 'am' ? 'am-ET' : 'en-US')}
                       </p>
                       <p className={`text-xs font-medium ${
                         item.daysToExpiry < 0 ? 'text-red-600' :
@@ -374,7 +370,7 @@ export default function ExpiryReports() {
                   </td>
                   <td className="px-6 py-4">
                     <span className="text-sm font-semibold text-slate-800">
-                      Br {item.costValue.toLocaleString()}
+                      {t('common.currency')} {item.costValue.toLocaleString()}
                     </span>
                   </td>
                   <td className="px-6 py-4">
@@ -389,15 +385,15 @@ export default function ExpiryReports() {
                     <div className="flex items-center gap-2">
                       {item.status === 'expired' ? (
                         <>
-                          <button className="p-1.5 rounded-lg hover:bg-red-100 text-red-600 transition-colors" title="Dispose">
+                          <button className="p-1.5 rounded-lg hover:bg-red-100 text-red-600 transition-colors" title={t('reports.expiry.dispose')}>
                             <Trash2 size={14} />
                           </button>
-                          <button className="p-1.5 rounded-lg hover:bg-blue-100 text-blue-600 transition-colors" title="Return to Supplier">
+                          <button className="p-1.5 rounded-lg hover:bg-blue-100 text-blue-600 transition-colors" title={t('reports.expiry.returnToSupplier')}>
                             <RotateCcw size={14} />
                           </button>
                         </>
                       ) : (
-                        <button className="p-1.5 rounded-lg hover:bg-amber-100 text-amber-600 transition-colors" title="Mark for Discount Sale">
+                        <button className="p-1.5 rounded-lg hover:bg-amber-100 text-amber-600 transition-colors" title={t('reports.expiry.markDiscount')}>
                           <Package size={14} />
                         </button>
                       )}
@@ -425,8 +421,8 @@ export default function ExpiryReports() {
       {/* Batch Tracking */}
       <div className="bg-white rounded-xl border border-slate-200">
         <div className="px-6 py-4 border-b border-slate-100">
-          <h3 className="text-lg font-semibold text-slate-800">Batch Tracking</h3>
-          <p className="text-sm text-slate-500">Complete batch history and status</p>
+          <h3 className="text-lg font-semibold text-slate-800">{t('reports.expiry.batchTracking')}</h3>
+          <p className="text-sm text-slate-500">{t('reports.expiry.batchHistory')}</p>
         </div>
         
         <div className="p-6 space-y-4">
@@ -442,9 +438,9 @@ export default function ExpiryReports() {
                 </div>
                 <div>
                   <p className="font-medium text-slate-800">{batch.medicine}</p>
-                  <p className="text-sm text-slate-600">Batch: {batch.batchNumber}</p>
+                  <p className="text-sm text-slate-600">{t('reports.expiry.batchLabel', { batch: batch.batchNumber })}</p>
                   <p className="text-xs text-slate-500">
-                    Produced: {new Date(batch.productionDate).toLocaleDateString('en-ET')} • 
+                    {t('reports.expiry.producedLabel', { date: new Date(batch.productionDate).toLocaleDateString(locale === 'am' ? 'am-ET' : 'en-US') })}
                     Expires: {new Date(batch.expiryDate).toLocaleDateString('en-ET')}
                   </p>
                 </div>

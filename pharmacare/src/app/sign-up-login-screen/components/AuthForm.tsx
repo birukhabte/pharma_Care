@@ -4,39 +4,106 @@ import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
-import AppLogo from '@/components/ui/AppLogo';
 import {
   Eye,
   EyeOff,
-  Mail,
-  Lock,
-  Copy,
-  Check,
+  KeyRound,
+  RotateCcw,
+  Loader2,
   ShieldCheck,
   Pill,
-  BarChart3,
   Package,
-  ArrowRight,
-  Loader2,
+  CreditCard,
+  ChevronDown,
+  Copy,
+  Check,
+  AlertCircle,
 } from 'lucide-react';
 
 type LoginFormData = {
   email: string;
   password: string;
-  rememberMe: boolean;
 };
 
 const demoCredentials = [
-  { role: 'Administrator', email: 'admin@pharmacare.et', password: 'Pharma@2026' },
-  { role: 'Pharmacist', email: 'tigist.haile@pharmacare.et', password: 'Staff@2026' },
-  { role: 'Inventory Manager', email: 'dawit.tesfaye@pharmacare.et', password: 'Invent@2026' },
-  { role: 'Cashier', email: 'meron.bekele@pharmacare.et', password: 'Cashier@2026' },
+  { role: 'Administrator', email: 'admin@pharmacare.et', password: 'Pharma@2026', icon: ShieldCheck },
+  { role: 'Pharmacist', email: 'tigist.haile@pharmacare.et', password: 'Staff@2026', icon: Pill },
+  { role: 'Inventory Manager', email: 'dawit.tesfaye@pharmacare.et', password: 'Invent@2026', icon: Package },
+  { role: 'Cashier', email: 'meron.bekele@pharmacare.et', password: 'Cashier@2026', icon: CreditCard },
 ];
+
+function CaduceusIllustration() {
+  return (
+    <svg
+      viewBox="0 0 180 180"
+      className="w-36 h-36 sm:w-44 sm:h-44 mx-auto drop-shadow-sm"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      {/* Staff */}
+      <rect x="86" y="28" width="8" height="128" rx="4" fill="#93C5FD" />
+      <circle cx="90" cy="24" r="10" fill="#BFDBFE" />
+      {/* Wings */}
+      <path
+        d="M86 44C64 36 42 36 26 44C32 54 44 60 56 60C44 64 36 66 32 72C48 74 68 68 86 58V44Z"
+        fill="#60A5FA"
+      />
+      <path
+        d="M94 44C116 36 138 36 154 44C148 54 136 60 124 60C136 64 144 66 148 72C132 74 112 68 94 58V44Z"
+        fill="#60A5FA"
+      />
+      {/* Left-to-right green snake */}
+      <path
+        d="M60 66C52 80 70 92 90 96C110 100 120 112 104 124C92 132 76 136 84 146"
+        stroke="#86EFAC"
+        strokeWidth="9"
+        strokeLinecap="round"
+      />
+      {/* Right-to-left light-blue snake */}
+      <path
+        d="M120 66C128 80 110 92 90 96C70 100 60 112 76 124C88 132 104 136 96 146"
+        stroke="#BFDBFE"
+        strokeWidth="9"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function MedicineBottleIllustration() {
+  return (
+    <svg
+      viewBox="0 0 110 110"
+      className="w-20 h-20 mx-auto"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      {/* Capsule behind bottle */}
+      <rect x="64" y="28" width="26" height="62" rx="13" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1.5" />
+      <path d="M77 28C84.1797 28 90 33.8203 90 41V77C90 84.1797 84.1797 90 77 90V28Z" fill="#EF4444" />
+      {/* Bottle cap */}
+      <rect x="28" y="14" width="38" height="14" rx="3" fill="#94A3B8" />
+      <path d="M35 17V25M42 17V25M49 17V25M56 17V25" stroke="#CBD5E1" strokeWidth="2" strokeLinecap="round" />
+      {/* Bottle neck */}
+      <rect x="33" y="28" width="28" height="6" fill="#CBD5E1" />
+      {/* Bottle body */}
+      <rect x="24" y="34" width="46" height="58" rx="6" fill="#E0F2FE" />
+      {/* Red label */}
+      <rect x="24" y="46" width="46" height="28" fill="#EF4444" />
+      {/* White medical cross */}
+      <rect x="44" y="52" width="6" height="16" rx="1" fill="#FFFFFF" />
+      <rect x="39" y="57" width="16" height="6" rx="1" fill="#FFFFFF" />
+    </svg>
+  );
+}
 
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
 
-  const handleCopy = () => {
+  const handleCopy = (e: React.MouseEvent) => {
+    e.stopPropagation();
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
@@ -44,15 +111,12 @@ function CopyButton({ text }: { text: string }) {
 
   return (
     <button
+      type="button"
       onClick={handleCopy}
-      className="p-1 rounded hover:bg-slate-200 transition-colors"
-      title="Copy to clipboard"
+      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] text-slate-500 hover:text-slate-800 hover:bg-slate-200/70 transition-colors cursor-pointer"
+      title="Copy"
     >
-      {copied ? (
-        <Check size={12} className="text-teal-600" />
-      ) : (
-        <Copy size={12} className="text-slate-400" />
-      )}
+      {copied ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} />}
     </button>
   );
 }
@@ -60,188 +124,139 @@ function CopyButton({ text }: { text: string }) {
 export default function AuthForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [demoOpen, setDemoOpen] = useState(false);
   const router = useRouter();
 
+  const showDemoAccounts =
+    process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
+
   const loginForm = useForm<LoginFormData>({
-    defaultValues: { email: '', password: '', rememberMe: false },
+    defaultValues: { email: '', password: '' },
   });
 
   const handleLoginSubmit = async (data: LoginFormData) => {
     setIsLoading(true);
+    setAuthError(null);
     try {
       const { api } = await import('@/lib/api');
       await api.login(data.email, data.password);
       const user = JSON.parse(localStorage.getItem('user') || '{}');
       toast.success(`Welcome back, ${user.fullName}!`);
       router.push('/dashboard');
-    } catch (error: any) {
-      toast.error(error.message || 'Invalid credentials');
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Invalid credentials';
+      setAuthError(message);
+      toast.error(message);
     } finally {
       setIsLoading(false);
     }
   };
 
+  const handleReset = () => {
+    loginForm.reset({ email: '', password: '' });
+    setAuthError(null);
+  };
+
   const fillCredentials = (cred: (typeof demoCredentials)[0]) => {
-    loginForm.setValue('email', cred.email);
-    loginForm.setValue('password', cred.password);
+    loginForm.setValue('email', cred.email, { shouldValidate: true });
+    loginForm.setValue('password', cred.password, { shouldValidate: true });
+    setAuthError(null);
+    toast.info(`${cred.role} credentials filled`);
   };
 
   const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   return (
-    <div className="min-h-screen flex">
-      {/* Left brand panel */}
-      <div className="hidden lg:flex lg:w-5/12 xl:w-1/2 bg-gradient-to-br from-emerald-900 via-teal-800 to-emerald-700 flex-col p-10 relative overflow-hidden">
-        {/* Animated background decoration */}
-        <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          <div className="absolute -top-20 -right-20 w-96 h-96 rounded-full bg-emerald-600/30 blur-3xl animate-pulse" style={{ animationDuration: '4s' }} />
-          <div className="absolute -bottom-10 -left-10 w-80 h-80 rounded-full bg-teal-700/40 blur-3xl animate-pulse" style={{ animationDuration: '6s', animationDelay: '1s' }} />
-          <div className="absolute top-1/2 left-1/3 w-64 h-64 rounded-full bg-white/5 blur-2xl animate-pulse" style={{ animationDuration: '5s', animationDelay: '2s' }} />
-        </div>
-
-        {/* Logo with animation */}
-        <div className="relative flex items-center gap-3 mb-12 animate-fade-in">
-          <div className="relative">
-            <div className="absolute inset-0 bg-white/20 rounded-xl blur-xl animate-pulse" style={{ animationDuration: '3s' }} />
-            <AppLogo size={40} />
-          </div>
-          <span className="text-white font-bold text-2xl tracking-tight drop-shadow-lg">PharmaCare</span>
-        </div>
-
-        {/* Hero text with staggered animation */}
-        <div className="relative flex-1 flex flex-col justify-center">
-          <h1 className="text-4xl xl:text-5xl font-bold text-white leading-tight mb-6 animate-slide-up">
-            Complete Pharmacy
-            <br />
-            <span className="text-emerald-200 bg-gradient-to-r from-emerald-200 to-teal-100 bg-clip-text text-transparent">
-              Management
-            </span>{' '}
-            in
-            <br />
-            one place.
-          </h1>
-          <p className="text-emerald-50 text-lg leading-relaxed mb-12 max-w-md animate-slide-up" style={{ animationDelay: '0.1s' }}>
-            From counter sales to batch expiry tracking — PharmaCare keeps your pharmacy running smoothly and compliantly.
-          </p>
-
-          {/* Feature list with staggered animations */}
-          <div className="space-y-5">
-            {[
-              {
-                icon: <Pill size={20} />,
-                title: 'Medicine Inventory',
-                desc: 'Track stock, batches, and expiry dates',
-              },
-              {
-                icon: <BarChart3 size={20} />,
-                title: 'Sales Analytics',
-                desc: 'Daily revenue, margin, and trend reports',
-              },
-              {
-                icon: <Package size={20} />,
-                title: 'Batch Management',
-                desc: 'FIFO dispensing, expiry alerts, recalls',
-              },
-              {
-                icon: <ShieldCheck size={20} />,
-                title: 'Compliance Ready',
-                desc: 'Prescription logs, audit trails, GST support',
-              },
-            ].map((f, i) => (
-              <div
-                key={i}
-                className="flex items-start gap-4 animate-slide-up group hover:translate-x-2 transition-transform duration-300"
-                style={{ animationDelay: `${0.2 + i * 0.1}s` }}
-              >
-                <div className="w-12 h-12 rounded-xl bg-white/10 backdrop-blur-sm flex items-center justify-center flex-shrink-0 text-emerald-100 group-hover:bg-white/20 group-hover:scale-110 transition-all duration-300 shadow-lg">
-                  {f.icon}
-                </div>
-                <div className="flex-1">
-                  <p className="text-white font-semibold text-base mb-1">{f.title}</p>
-                  <p className="text-emerald-100 text-sm leading-relaxed">{f.desc}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Bottom badge with animation */}
-        <div className="relative mt-10 flex items-center gap-2 text-emerald-100 text-sm animate-fade-in" style={{ animationDelay: '0.8s' }}>
-          <ShieldCheck size={16} className="flex-shrink-0" />
-          <span>HIPAA-aligned data handling · End-to-end encrypted</span>
-        </div>
+    <div className="min-h-screen flex flex-col md:flex-row bg-[#F2F2F2]">
+      {/* Left Dark Charcoal Branding Panel */}
+      <div className="w-full md:w-[34%] lg:w-[32%] bg-[#3D3D3D] text-white flex flex-col items-center justify-center px-8 py-12 select-none">
+        <CaduceusIllustration />
+        <h1 className="mt-6 text-center text-3xl sm:text-4xl font-normal italic tracking-wide leading-snug text-white">
+          Pharmacy
+          <br />
+          Management
+          <br />
+          System
+        </h1>
       </div>
 
-      {/* Right form panel */}
-      <div className="flex-1 flex items-center justify-center p-6 lg:p-10 bg-gradient-to-br from-slate-50 via-white to-slate-50">
-        <div className="w-full max-w-md">
-          {/* Mobile logo */}
-          <div className="flex items-center gap-2 mb-8 lg:hidden animate-fade-in">
-            <AppLogo size={32} />
-            <span className="font-bold text-slate-800 text-lg">PharmaCare</span>
-          </div>
+      {/* Right Light Form Panel */}
+      <div className="flex-1 flex items-center justify-center px-6 py-10 sm:px-12 bg-[#F2F2F2]">
+        <div className="w-full max-w-xl flex items-stretch gap-8 sm:gap-12">
+          {/* Vertical Blue Accent Line */}
+          <div className="hidden sm:block w-[2px] bg-[#0066CC] rounded-full self-stretch my-2" />
 
-          {/* Login Form Card */}
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-100 p-8 animate-slide-up">
-            <div className="mb-8">
-              <h2 className="text-3xl font-bold text-slate-800 mb-2">Welcome back</h2>
-              <p className="text-base text-slate-500">
-                Sign in to your PharmaCare account
-              </p>
+          {/* Sign In Form Container */}
+          <div className="flex-1 max-w-sm mx-auto">
+            {/* Medicine Bottle + Sign In Header */}
+            <div className="text-center mb-6">
+              <MedicineBottleIllustration />
+              <h2 className="mt-2 text-lg font-bold text-slate-900">Sign In</h2>
             </div>
 
-            <form onSubmit={loginForm.handleSubmit(handleLoginSubmit)} className="space-y-5">
-              {/* Email */}
-              <div className="group">
-                <label className="form-label text-sm font-semibold text-slate-700">Email address</label>
-                <div className="relative">
-                  <Mail
-                    size={18}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none z-10 group-focus-within:text-emerald-600 transition-colors"
-                  />
-                  <input
-                    type="email"
-                    placeholder="abebe@pharmacare.et"
-                    className={`form-input pl-12 h-12 text-base border-2 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100 transition-all ${
-                      loginForm.formState.errors.email ? 'form-input-error border-red-300' : 'border-slate-200'
-                    }`}
-                    {...loginForm.register('email', {
-                      required: 'Email is required',
-                      pattern: {
-                        value: emailPattern,
-                        message: 'Enter a valid email address',
-                      },
-                    })}
-                  />
-                </div>
+            {authError && (
+              <div
+                role="alert"
+                className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+              >
+                <AlertCircle size={15} className="mt-0.5 flex-shrink-0" />
+                <span>{authError}</span>
+              </div>
+            )}
+
+            <form onSubmit={loginForm.handleSubmit(handleLoginSubmit)} className="space-y-4">
+              {/* User Name (Email) */}
+              <div>
+                <label
+                  htmlFor="login-email"
+                  className="block text-sm italic text-slate-800 mb-1"
+                >
+                  User Name
+                </label>
+                <input
+                  id="login-email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="admin@pharmacare.et"
+                  className={`w-full h-9 px-3 rounded border bg-white text-sm text-slate-800 placeholder:text-slate-400 outline-none transition-colors ${
+                    loginForm.formState.errors.email
+                      ? 'border-red-400 focus:border-red-500'
+                      : 'border-slate-300 focus:border-[#0066CC]'
+                  }`}
+                  {...loginForm.register('email', {
+                    required: 'User Name (email) is required',
+                    pattern: {
+                      value: emailPattern,
+                      message: 'Enter a valid email address',
+                    },
+                  })}
+                />
                 {loginForm.formState.errors.email && (
-                  <p className="form-error mt-1.5 text-sm">
+                  <p className="text-xs text-red-600 mt-1">
                     {loginForm.formState.errors.email.message}
                   </p>
                 )}
               </div>
 
               {/* Password */}
-              <div className="group">
-                <div className="flex items-center justify-between mb-2">
-                  <label className="form-label text-sm font-semibold text-slate-700 mb-0">Password</label>
-                  <button
-                    type="button"
-                    className="text-sm text-emerald-600 hover:text-emerald-700 font-medium transition-colors hover:underline"
-                  >
-                    Forgot password?
-                  </button>
-                </div>
+              <div>
+                <label
+                  htmlFor="login-password"
+                  className="block text-sm italic text-slate-800 mb-1"
+                >
+                  Password
+                </label>
                 <div className="relative">
-                  <Lock
-                    size={18}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none z-10 group-focus-within:text-emerald-600 transition-colors"
-                  />
                   <input
+                    id="login-password"
                     type={showPassword ? 'text' : 'password'}
-                    placeholder="Enter your password"
-                    className={`form-input pl-12 pr-12 h-12 text-base border-2 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100 transition-all ${
-                      loginForm.formState.errors.password ? 'form-input-error border-red-300' : 'border-slate-200'
+                    autoComplete="current-password"
+                    placeholder="Enter password"
+                    className={`w-full h-9 pl-3 pr-9 rounded border bg-white text-sm text-slate-800 placeholder:text-slate-400 outline-none transition-colors ${
+                      loginForm.formState.errors.password
+                        ? 'border-red-400 focus:border-red-500'
+                        : 'border-slate-300 focus:border-[#0066CC]'
                     }`}
                     {...loginForm.register('password', {
                       required: 'Password is required',
@@ -251,89 +266,103 @@ export default function AuthForm() {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-1 rounded-lg hover:bg-slate-100"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
                   >
-                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                   </button>
                 </div>
                 {loginForm.formState.errors.password && (
-                  <p className="form-error mt-1.5 text-sm">
+                  <p className="text-xs text-red-600 mt-1">
                     {loginForm.formState.errors.password.message}
                   </p>
                 )}
               </div>
 
-              {/* Remember me */}
-              <div className="flex items-center gap-2.5">
-                <input
-                  type="checkbox"
-                  id="rememberMe"
-                  className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 focus:ring-2 cursor-pointer"
-                  {...loginForm.register('rememberMe')}
-                />
-                <label htmlFor="rememberMe" className="text-sm text-slate-600 cursor-pointer select-none">
-                  Keep me signed in for 30 days
-                </label>
-              </div>
+              {/* Sign In & Reset Pill Buttons */}
+              <div className="pt-2 flex items-center justify-center gap-4">
+                <button
+                  type="submit"
+                  disabled={isLoading}
+                  className="flex-1 h-9 px-4 rounded-full bg-[#0066CC] hover:bg-[#0055AD] active:bg-[#00448A] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm border border-[#004C99] transition-colors disabled:opacity-60 cursor-pointer"
+                >
+                  {isLoading ? (
+                    <>
+                      <Loader2 size={14} className="animate-spin" />
+                      <span>Signing In...</span>
+                    </>
+                  ) : (
+                    <>
+                      <KeyRound size={14} />
+                      <span>Sign In</span>
+                    </>
+                  )}
+                </button>
 
-              {/* Submit */}
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="btn-primary w-full flex items-center justify-center gap-2 py-3.5 text-base font-semibold mt-6 shadow-lg shadow-emerald-500/30 hover:shadow-xl hover:shadow-emerald-500/40 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isLoading ? (
-                  <>
-                    <Loader2 size={18} className="animate-spin" />
-                    <span>Signing in...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Sign In</span>
-                    <ArrowRight size={18} />
-                  </>
-                )}
-              </button>
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  disabled={isLoading}
+                  className="flex-1 h-9 px-4 rounded-full bg-[#0066CC] hover:bg-[#0055AD] active:bg-[#00448A] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm border border-[#004C99] transition-colors disabled:opacity-60 cursor-pointer"
+                >
+                  <RotateCcw size={14} />
+                  <span>Reset</span>
+                </button>
+              </div>
             </form>
 
-            {/* Demo credentials */}
-            <div className="mt-8 border-2 border-slate-200 rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-shadow">
-              <div className="bg-gradient-to-r from-slate-50 to-slate-100 px-4 py-3 border-b border-slate-200">
-                <p className="text-xs font-bold text-slate-600 uppercase tracking-wider flex items-center gap-2">
-                  <ShieldCheck size={14} />
-                  Demo Accounts - Quick Access
-                </p>
-              </div>
-              <div className="divide-y divide-slate-100 bg-white">
-                {demoCredentials.map((cred, i) => (
-                  <div
-                    key={i}
-                    className="px-4 py-3 flex items-center justify-between hover:bg-emerald-50/50 transition-all duration-200 group"
-                  >
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-bold text-slate-800 mb-1">{cred.role}</p>
-                      <div className="flex items-center gap-2 mb-1">
-                        <p className="text-xs text-slate-600 font-mono truncate">
-                          {cred.email}
-                        </p>
-                        <CopyButton text={cred.email} />
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <p className="text-xs text-slate-500 font-mono">{cred.password}</p>
-                        <CopyButton text={cred.password} />
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => fillCredentials(cred)}
-                      className="ml-4 text-sm bg-emerald-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-emerald-700 transition-all flex-shrink-0 shadow-sm hover:shadow-md group-hover:scale-105 duration-200"
-                    >
-                      Use
-                    </button>
+            {/* Collapsible Demo Accounts (non-production only) */}
+            {showDemoAccounts && (
+              <div className="mt-6 border border-slate-300 rounded-lg overflow-hidden bg-white">
+                <button
+                  type="button"
+                  onClick={() => setDemoOpen((prev) => !prev)}
+                  aria-expanded={demoOpen}
+                  className="w-full px-3 py-2 flex items-center justify-between text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <ShieldCheck size={14} className="text-[#0066CC]" />
+                    Demo Accounts (4 Roles)
+                  </span>
+                  <ChevronDown
+                    size={14}
+                    className={`text-slate-400 transition-transform ${demoOpen ? 'rotate-180' : ''}`}
+                  />
+                </button>
+
+                {demoOpen && (
+                  <div className="p-2 grid grid-cols-1 gap-1.5 border-t border-slate-200 bg-slate-50/70">
+                    {demoCredentials.map((cred) => {
+                      const RoleIcon = cred.icon;
+                      return (
+                        <div
+                          key={cred.email}
+                          className="p-2 rounded border border-slate-200 bg-white flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-slate-800 inline-flex items-center gap-1">
+                              <RoleIcon size={12} className="text-[#0066CC]" />
+                              {cred.role}
+                            </p>
+                            <div className="flex items-center gap-1 text-[11px] text-slate-500 font-mono">
+                              <span className="truncate">{cred.email}</span>
+                              <CopyButton text={cred.email} />
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => fillCredentials(cred)}
+                            className="px-2.5 py-1 rounded-full bg-[#0066CC] hover:bg-[#0055AD] text-white text-[11px] font-semibold flex-shrink-0 cursor-pointer"
+                          >
+                            Use
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
-                ))}
+                )}
               </div>
-            </div>
+            )}
           </div>
         </div>
       </div>

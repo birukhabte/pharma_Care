@@ -5,7 +5,7 @@ const authenticate = require('../middleware/auth');
 const { checkPermission } = require('../middleware/rbac');
 
 // Get all products
-router.get('/', authenticate, async (req, res) => {
+router.get('/', authenticate, checkPermission('inventory', 'read'), async (req, res) => {
   try {
     const { category, status, search, page = 1, limit = 50 } = req.query;
     
@@ -39,7 +39,7 @@ router.get('/', authenticate, async (req, res) => {
 });
 
 // Get product by ID
-router.get('/:id', authenticate, async (req, res) => {
+router.get('/:id', authenticate, checkPermission('inventory', 'read'), async (req, res) => {
   try {
     const product = await Product.findById(req.params.id);
     if (!product) {
@@ -80,9 +80,13 @@ router.put('/:id', authenticate, checkPermission('inventory', 'update'), async (
 });
 
 // Update stock
-router.patch('/:id/stock', authenticate, async (req, res) => {
+router.patch('/:id/stock', authenticate, checkPermission('inventory', 'update'), async (req, res) => {
   try {
     const { quantity, operation } = req.body; // operation: 'add' or 'subtract'
+    const qty = Number(quantity);
+    if (!Number.isFinite(qty) || qty <= 0 || !['add', 'subtract'].includes(operation)) {
+      return res.status(400).json({ message: 'Valid positive quantity and operation (add|subtract) are required' });
+    }
     const product = await Product.findById(req.params.id);
     
     if (!product) {
@@ -90,10 +94,10 @@ router.patch('/:id/stock', authenticate, async (req, res) => {
     }
 
     if (operation === 'add') {
-      product.currentStock += quantity;
+      product.currentStock += qty;
       product.lastRestocked = new Date();
     } else if (operation === 'subtract') {
-      product.currentStock = Math.max(0, product.currentStock - quantity);
+      product.currentStock = Math.max(0, product.currentStock - qty);
     }
 
     await product.save();

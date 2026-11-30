@@ -1,12 +1,13 @@
 const express = require('express');
 const { body, validationResult } = require('express-validator');
 const authMiddleware = require('../middleware/auth');
+const { checkPermission } = require('../middleware/rbac');
 const Medicine = require('../models/Medicine');
 const notificationService = require('../services/notificationService');
 
 const router = express.Router();
 
-router.get('/', authMiddleware, async (req, res) => {
+router.get('/', authMiddleware, checkPermission('medicines', 'read'), async (req, res) => {
   try {
     const startTime = Date.now();
     const { status, category, search, page = 1, limit = 100 } = req.query;
@@ -40,7 +41,7 @@ router.get('/', authMiddleware, async (req, res) => {
   }
 });
 
-router.get('/:id', authMiddleware, async (req, res) => {
+router.get('/:id', authMiddleware, checkPermission('medicines', 'read'), async (req, res) => {
   try {
     const medicine = await Medicine.findById(req.params.id);
     if (!medicine) {
@@ -55,6 +56,7 @@ router.get('/:id', authMiddleware, async (req, res) => {
 router.post(
   '/',
   authMiddleware,
+  checkPermission('medicines', 'create'),
   [
     body('name').notEmpty().withMessage('Medicine name is required'),
     body('genericName').optional(),
@@ -87,7 +89,7 @@ router.post(
   }
 );
 
-router.put('/:id', authMiddleware, async (req, res) => {
+router.put('/:id', authMiddleware, checkPermission('medicines', 'update'), async (req, res) => {
   try {
     const oldMedicine = await Medicine.findById(req.params.id);
     
@@ -121,7 +123,7 @@ router.put('/:id', authMiddleware, async (req, res) => {
   }
 });
 
-router.patch('/:id', authMiddleware, async (req, res) => {
+router.patch('/:id', authMiddleware, checkPermission('medicines', 'update'), async (req, res) => {
   try {
     const oldMedicine = await Medicine.findById(req.params.id);
     
@@ -155,7 +157,7 @@ router.patch('/:id', authMiddleware, async (req, res) => {
   }
 });
 
-router.delete('/:id', authMiddleware, async (req, res) => {
+router.delete('/:id', authMiddleware, checkPermission('medicines', 'delete'), async (req, res) => {
   try {
     const medicine = await Medicine.findByIdAndDelete(req.params.id);
     
@@ -169,7 +171,7 @@ router.delete('/:id', authMiddleware, async (req, res) => {
   }
 });
 
-router.delete('/', authMiddleware, async (req, res) => {
+router.delete('/', authMiddleware, checkPermission('medicines', 'delete'), async (req, res) => {
   try {
     const { ids } = req.body;
     if (!Array.isArray(ids)) {

@@ -5,7 +5,7 @@ const authenticate = require('../middleware/auth');
 const { checkPermission } = require('../middleware/rbac');
 
 // Get all prescriptions
-router.get('/', authenticate, async (req, res) => {
+router.get('/', authenticate, checkPermission('prescriptions', 'read'), async (req, res) => {
   try {
     const { status, search, page = 1, limit = 50 } = req.query;
     
@@ -40,7 +40,7 @@ router.get('/', authenticate, async (req, res) => {
 });
 
 // Get prescription by ID
-router.get('/:id', authenticate, async (req, res) => {
+router.get('/:id', authenticate, checkPermission('prescriptions', 'read'), async (req, res) => {
   try {
     const prescription = await Prescription.findById(req.params.id)
       .populate('customerId')
@@ -85,13 +85,17 @@ router.put('/:id', authenticate, checkPermission('prescriptions', 'update'), asy
 });
 
 // Fill prescription
-router.patch('/:id/fill', authenticate, async (req, res) => {
+router.patch('/:id/fill', authenticate, checkPermission('prescriptions', 'update'), async (req, res) => {
   try {
     const { saleId } = req.body;
     const prescription = await Prescription.findById(req.params.id);
     
     if (!prescription) {
       return res.status(404).json({ message: 'Prescription not found' });
+    }
+
+    if (!['pending', 'partially_filled'].includes(prescription.status)) {
+      return res.status(400).json({ message: `Cannot fill prescription with status '${prescription.status}'` });
     }
 
     prescription.status = 'filled';

@@ -3,9 +3,10 @@ const router = express.Router();
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const authenticate = require('../middleware/auth');
+const { checkPermission } = require('../middleware/rbac');
 
 // Get all users
-router.get('/', authenticate, async (req, res) => {
+router.get('/', authenticate, checkPermission('users', 'read'), async (req, res) => {
   try {
     const { role, status, search } = req.query;
     
@@ -35,7 +36,7 @@ router.get('/', authenticate, async (req, res) => {
 });
 
 // Get single user
-router.get('/:id', authenticate, async (req, res) => {
+router.get('/:id', authenticate, checkPermission('users', 'read'), async (req, res) => {
   try {
     const user = await User.findById(req.params.id).select('-password');
     
@@ -51,7 +52,7 @@ router.get('/:id', authenticate, async (req, res) => {
 });
 
 // Create new user
-router.post('/', authenticate, async (req, res) => {
+router.post('/', authenticate, checkPermission('users', 'create'), async (req, res) => {
   try {
     console.log('📝 Creating new user:', req.body);
     
@@ -110,7 +111,7 @@ router.post('/', authenticate, async (req, res) => {
 });
 
 // Update user
-router.put('/:id', authenticate, async (req, res) => {
+router.put('/:id', authenticate, checkPermission('users', 'update'), async (req, res) => {
   try {
     const { fullName, email, phone, role, status } = req.body;
     
@@ -153,12 +154,12 @@ router.put('/:id', authenticate, async (req, res) => {
 });
 
 // Update user password
-router.patch('/:id/password', authenticate, async (req, res) => {
+router.patch('/:id/password', authenticate, checkPermission('users', 'update'), async (req, res) => {
   try {
     const { password } = req.body;
     
-    if (!password) {
-      return res.status(400).json({ message: 'Password is required' });
+    if (!password || String(password).length < 8) {
+      return res.status(400).json({ message: 'Password must be at least 8 characters' });
     }
     
     const user = await User.findById(req.params.id);
@@ -180,7 +181,7 @@ router.patch('/:id/password', authenticate, async (req, res) => {
 });
 
 // Delete user
-router.delete('/:id', authenticate, async (req, res) => {
+router.delete('/:id', authenticate, checkPermission('users', 'delete'), async (req, res) => {
   try {
     const user = await User.findById(req.params.id);
     if (!user) {

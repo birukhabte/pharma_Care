@@ -9,7 +9,12 @@ const PERMISSIONS = {
     reports: ['read', 'export'],
     suppliers: ['create', 'read', 'update', 'delete'],
     settings: ['read', 'update'],
-    dashboard: ['read']
+    dashboard: ['read'],
+    customers: ['create', 'read', 'update', 'delete'],
+    prescriptions: ['create', 'read', 'update', 'delete'],
+    inventory: ['create', 'read', 'update', 'delete'],
+    purchase_orders: ['create', 'read', 'update', 'approve', 'delete'],
+    audit_logs: ['read']
   },
   
   // Pharmacist - Daily operations
@@ -17,16 +22,21 @@ const PERMISSIONS = {
     medicines: ['read'],
     sales: ['create', 'read'],
     reports: ['read'],
-    dashboard: ['read']
+    dashboard: ['read'],
+    customers: ['read'],
+    prescriptions: ['create', 'read', 'update'],
+    inventory: ['read']
   },
   
   // Inventory Manager - Stock management
   inventory_manager: {
     medicines: ['create', 'read', 'update'],
     sales: ['read'],
-    reports: ['read'],
-    suppliers: ['read', 'update'],
-    dashboard: ['read']
+    reports: ['read', 'export'],
+    suppliers: ['create', 'read', 'update'],
+    dashboard: ['read'],
+    inventory: ['create', 'read', 'update', 'delete'],
+    purchase_orders: ['create', 'read', 'update']
   },
   
   // Cashier - Sales and checkout
@@ -34,7 +44,9 @@ const PERMISSIONS = {
     medicines: ['read'],
     sales: ['create', 'read'],
     reports: [],
-    dashboard: ['read']
+    dashboard: ['read'],
+    customers: ['read'],
+    inventory: ['read']
   }
 };
 

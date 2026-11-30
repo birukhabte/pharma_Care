@@ -3,6 +3,8 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { body, validationResult } = require('express-validator');
 const User = require('../models/User');
+const authMiddleware = require('../middleware/auth');
+const { requireRole } = require('../middleware/rbac');
 
 const router = express.Router();
 
@@ -30,8 +32,10 @@ router.post(
         return res.status(401).json({ error: 'Invalid credentials' });
       }
 
-      console.log('✅ User found:', { email: user.email, role: user.role });
-      
+      if (user.status !== 'active') {
+        return res.status(403).json({ error: 'Account is inactive. Please contact an administrator.' });
+      }
+
       const validPassword = await bcrypt.compare(password, user.password);
       if (!validPassword) {
         console.log('❌ Invalid password for:', email);
@@ -71,12 +75,16 @@ router.post(
 
 router.post(
   '/register',
+  authMiddleware,
+  requireRole('admin'),
   [
     body('email').isEmail().withMessage('Valid email is required'),
     body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
     body('fullName').notEmpty().withMessage('Full name is required'),
     body('pharmacyName').notEmpty().withMessage('Pharmacy name is required'),
-    body('role').notEmpty().withMessage('Role is required')
+    body('role')
+      .isIn(['admin', 'pharmacist', 'inventory_manager', 'cashier'])
+      .withMessage('Valid role is required')
   ],
   async (req, res) => {
     try {

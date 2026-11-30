@@ -5,7 +5,7 @@ const authenticate = require('../middleware/auth');
 const { checkPermission } = require('../middleware/rbac');
 
 // Get all purchase orders
-router.get('/', authenticate, async (req, res) => {
+router.get('/', authenticate, checkPermission('purchase_orders', 'read'), async (req, res) => {
   try {
     const { status, supplierId, page = 1, limit = 50 } = req.query;
     
@@ -35,7 +35,7 @@ router.get('/', authenticate, async (req, res) => {
 });
 
 // Get purchase order by ID
-router.get('/:id', authenticate, async (req, res) => {
+router.get('/:id', authenticate, checkPermission('purchase_orders', 'read'), async (req, res) => {
   try {
     const order = await PurchaseOrder.findById(req.params.id)
       .populate('supplierId')
@@ -104,7 +104,7 @@ router.patch('/:id/approve', authenticate, checkPermission('purchase_orders', 'a
 });
 
 // Receive purchase order
-router.patch('/:id/receive', authenticate, async (req, res) => {
+router.patch('/:id/receive', authenticate, checkPermission('purchase_orders', 'update'), async (req, res) => {
   try {
     const { receivedItems } = req.body;
     const order = await PurchaseOrder.findById(req.params.id);

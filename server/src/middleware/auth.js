@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
+const User = require('../models/User');
 
-const authMiddleware = (req, res, next) => {
+const authMiddleware = async (req, res, next) => {
   const token = req.header('Authorization')?.replace('Bearer ', '');
 
   if (!token) {
@@ -9,7 +10,16 @@ const authMiddleware = (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = decoded;
+    const user = await User.findById(decoded.id).select('role status fullName email').lean();
+    if (!user || user.status !== 'active') {
+      return res.status(401).json({ error: 'Account is inactive or no longer exists.' });
+    }
+    req.user = {
+      id: decoded.id,
+      email: user.email,
+      role: user.role,
+      fullName: user.fullName
+    };
     next();
   } catch (error) {
     res.status(401).json({ error: 'Invalid token.' });

@@ -3,9 +3,10 @@ const router = express.Router();
 const StockMovement = require('../models/StockMovement');
 const Medicine = require('../models/Medicine');
 const authenticate = require('../middleware/auth');
+const { checkPermission } = require('../middleware/rbac');
 
 // Get all stock movements
-router.get('/', authenticate, async (req, res) => {
+router.get('/', authenticate, checkPermission('inventory', 'read'), async (req, res) => {
   try {
     const { medicineId, type, startDate, endDate, page = 1, limit = 100 } = req.query;
     
@@ -40,7 +41,7 @@ router.get('/', authenticate, async (req, res) => {
 });
 
 // Get stock movement by ID
-router.get('/:id', authenticate, async (req, res) => {
+router.get('/:id', authenticate, checkPermission('inventory', 'read'), async (req, res) => {
   try {
     const movement = await StockMovement.findById(req.params.id)
       .populate('medicineId')
@@ -57,9 +58,13 @@ router.get('/:id', authenticate, async (req, res) => {
 });
 
 // Create stock movement (adjustment)
-router.post('/', authenticate, async (req, res) => {
+router.post('/', authenticate, checkPermission('inventory', 'update'), async (req, res) => {
   try {
     const { medicineId, quantity, type, reason } = req.body;
+    const qty = Number(quantity);
+    if (!medicineId || !Number.isFinite(qty) || qty <= 0 || !reason) {
+      return res.status(400).json({ message: 'medicineId, positive quantity, and reason are required' });
+    }
     
     // Get current stock
     const medicine = await Medicine.findById(medicineId);
@@ -67,19 +72,26 @@ router.post('/', authenticate, async (req, res) => {
       return res.status(404).json({ message: 'Medicine not found' });
     }
 
-    const previousStock = medicine.stock;
+    const previousStock = medicine.stockQty;
     let newStock = previousStock;
 
     // Calculate new stock based on type
     if (type === 'in' || type === 'return') {
-      newStock = previousStock + quantity;
+      newStock = previousStock + qty;
     } else if (type === 'out' || type === 'adjustment' || type === 'expired' || type === 'damaged') {
-      newStock = previousStock - quantity;
+      newStock = previousStock - qty;
+    } else {
+      return res.status(400).json({ message: 'Invalid stock movement type' });
+    }
+
+    if (newStock < 0) {
+      return res.status(400).json({ message: `Insufficient stock. Available: ${previousStock}` });
     }
 
     // Create movement record
     const movement = new StockMovement({
       ...req.body,
+      quantity: qty,
       previousStock,
       newStock,
       performedBy: req.user.id
@@ -88,7 +100,12 @@ router.post('/', authenticate, async (req, res) => {
     await movement.save();
 
     // Update medicine stock
-    medicine.stock = newStock;
+    medicine.stockQty = newStock;
+    medicine.status = newStock === 0
+      ? 'out_of_stock'
+      : newStock <= medicine.reorderLevel
+        ? 'low_stock'
+        : 'active';
     await medicine.save();
 
     res.status(201).json(movement);
@@ -98,7 +115,7 @@ router.post('/', authenticate, async (req, res) => {
 });
 
 // Get stock history for a medicine
-router.get('/medicine/:medicineId/history', authenticate, async (req, res) => {
+router.get('/medicine/:medicineId/history', authenticate, checkPermission('inventory', 'read'), async (req, res) => {
   try {
     const movements = await StockMovement.find({ medicineId: req.params.medicineId })
       .populate('batchId', 'batchNumber')

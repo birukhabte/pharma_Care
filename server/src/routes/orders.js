@@ -1,11 +1,14 @@
 const express = require('express');
 const router = express.Router();
 const Order = require('../models/Order');
+const Medicine = require('../models/Medicine');
+const Product = require('../models/Product');
 const authenticate = require('../middleware/auth');
+const { checkPermission, requireRole } = require('../middleware/rbac');
 const notificationService = require('../services/notificationService');
 
 // Get all pending orders (for cashier)
-router.get('/pending', authenticate, async (req, res) => {
+router.get('/pending', authenticate, checkPermission('sales', 'read'), async (req, res) => {
   try {
     const orders = await Order.find({ status: 'pending' })
       .sort({ createdAt: -1 });
@@ -17,7 +20,7 @@ router.get('/pending', authenticate, async (req, res) => {
 });
 
 // Get all orders (with filters)
-router.get('/', authenticate, async (req, res) => {
+router.get('/', authenticate, checkPermission('sales', 'read'), async (req, res) => {
   try {
     const { status, startDate, endDate } = req.query;
     
@@ -39,7 +42,7 @@ router.get('/', authenticate, async (req, res) => {
 });
 
 // Get sales analytics/reports (MUST be before /:id route)
-router.get('/analytics', authenticate, async (req, res) => {
+router.get('/analytics', authenticate, checkPermission('reports', 'read'), async (req, res) => {
   try {
     console.log('📊 Analytics endpoint called by user:', req.user);
     console.log('📊 Query params:', req.query);
@@ -153,7 +156,7 @@ router.get('/analytics', authenticate, async (req, res) => {
 });
 
 // Get single order
-router.get('/:id', authenticate, async (req, res) => {
+router.get('/:id', authenticate, checkPermission('sales', 'read'), async (req, res) => {
   try {
     const order = await Order.findById(req.params.id);
     
@@ -168,28 +171,78 @@ router.get('/:id', authenticate, async (req, res) => {
 });
 
 // Create order (pharmacist)
-router.post('/', authenticate, async (req, res) => {
+router.post('/', authenticate, checkPermission('sales', 'create'), async (req, res) => {
   try {
-    console.log('📦 Creating order, user:', req.user);
-    console.log('📦 Request body:', req.body);
-    
-    const { customerName, customerPhone, items, subtotal, discount, total } = req.body;
+    const { customerName, customerPhone, items, discount: rawDiscount = 0 } = req.body;
     
     // Validate required fields
-    if (!customerName || !items || items.length === 0) {
-      console.log('❌ Validation failed: missing customerName or items');
+    if (!customerName || !Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ message: 'Customer name and items are required' });
     }
     
     if (!req.user.fullName) {
-      console.log('❌ Missing fullName in token:', req.user);
       return res.status(400).json({ message: 'User fullName not found in token. Please logout and login again.' });
     }
+
+    // Recalculate prices and totals from authoritative DB records
+    const verifiedItems = [];
+    let subtotal = 0;
+
+    for (const item of items) {
+      const qty = Number(item.quantity);
+      if (!item.medicineId || !Number.isInteger(qty) || qty < 1) {
+        return res.status(400).json({ message: 'Each item must have a valid medicineId and positive integer quantity' });
+      }
+
+      const medicine = await Medicine.findById(item.medicineId).lean();
+      if (medicine) {
+        if (medicine.stockQty < qty) {
+          return res.status(400).json({ message: `Insufficient stock for ${medicine.name}. Available: ${medicine.stockQty}` });
+        }
+        const price = Number(medicine.unitPrice) || 0;
+        subtotal += price * qty;
+        verifiedItems.push({
+          medicineId: String(medicine._id),
+          name: medicine.name,
+          generic: medicine.genericName || item.generic || '',
+          price,
+          quantity: qty,
+          category: medicine.category
+        });
+        continue;
+      }
+
+      const product = await Product.findById(item.medicineId).lean();
+      if (product) {
+        if (product.currentStock < qty) {
+          return res.status(400).json({ message: `Insufficient stock for ${product.name}. Available: ${product.currentStock}` });
+        }
+        const price = Number(product.unitPrice) || 0;
+        subtotal += price * qty;
+        verifiedItems.push({
+          medicineId: String(product._id),
+          name: product.name,
+          generic: item.generic || '',
+          price,
+          quantity: qty,
+          category: product.category
+        });
+        continue;
+      }
+
+      return res.status(400).json({ message: `Item not found in inventory: ${item.name || item.medicineId}` });
+    }
+
+    const parsedDiscount = Number(rawDiscount);
+    const discount = Number.isFinite(parsedDiscount) && parsedDiscount > 0
+      ? Math.min(parsedDiscount, subtotal)
+      : 0;
+    const total = Math.max(0, subtotal - discount);
     
     const order = new Order({
       customerName,
       customerPhone,
-      items,
+      items: verifiedItems,
       subtotal,
       discount,
       total,
@@ -243,157 +296,161 @@ router.post('/', authenticate, async (req, res) => {
 });
 
 // Complete order (cashier)
-router.post('/:id/complete', authenticate, async (req, res) => {
+router.post('/:id/complete', authenticate, checkPermission('sales', 'create'), async (req, res) => {
+  const decrementedItems = [];
+  const rollbackStock = async () => {
+    for (const entry of decrementedItems) {
+      if (entry.type === 'medicine') {
+        await Medicine.findByIdAndUpdate(entry.id, { $inc: { stockQty: entry.quantity } });
+      } else {
+        await Product.findByIdAndUpdate(entry.id, { $inc: { currentStock: entry.quantity } });
+      }
+    }
+  };
+
   try {
     const { paymentMethod, amountReceived, change } = req.body;
     
     const order = await Order.findById(req.params.id);
-    
     if (!order) {
       return res.status(404).json({ message: 'Order not found' });
     }
-    
     if (order.status !== 'pending') {
       return res.status(400).json({ message: 'Order is not pending' });
     }
 
-    // Update inventory stock for each item in the order
-    const Medicine = require('../models/Medicine');
-    const Product = require('../models/Product');
-    const Notification = require('../models/Notification');
-    
-    console.log(`📦 Completing order ${order.orderNumber} with ${order.items.length} items`);
-    
-    const soldItems = []; // Track items sold for notification
-    const soldOutItems = []; // Track items that are now sold out
-    
+    const soldItems = [];
+    const soldOutItems = [];
+    const stockNotifications = [];
+
     for (const item of order.items) {
-      console.log(`🔍 Processing item: ${item.name} (ID: ${item.medicineId}), Quantity: ${item.quantity}`);
-      
-      // Try to find in medicines first
-      let medicine = await Medicine.findById(item.medicineId);
-      
+      // Try atomic decrement on Medicine first
+      const medicine = await Medicine.findOneAndUpdate(
+        { _id: item.medicineId, stockQty: { $gte: item.quantity } },
+        { $inc: { stockQty: -item.quantity } },
+        { new: true }
+      );
+
       if (medicine) {
-        console.log(`✅ Found medicine: ${medicine.name}, Current stock: ${medicine.stockQty}`);
-        
-        // Update medicine stock
-        if (medicine.stockQty < item.quantity) {
-          console.log(`❌ Insufficient stock for ${item.name}`);
-          return res.status(400).json({ 
-            message: `Insufficient stock for ${item.name}. Available: ${medicine.stockQty}, Required: ${item.quantity}` 
-          });
+        decrementedItems.push({ type: 'medicine', id: medicine._id, quantity: item.quantity });
+        const oldStock = medicine.stockQty + item.quantity;
+
+        const nextStatus = medicine.stockQty === 0
+          ? 'out_of_stock'
+          : medicine.stockQty <= medicine.reorderLevel
+            ? 'low_stock'
+            : medicine.status;
+        if (nextStatus !== medicine.status) {
+          await Medicine.findByIdAndUpdate(medicine._id, { status: nextStatus });
+          medicine.status = nextStatus;
         }
-        
-        const oldStock = medicine.stockQty;
-        medicine.stockQty -= item.quantity;
-        
-        // Track sold item
-        soldItems.push({
-          name: medicine.name,
-          quantity: item.quantity,
-          newStock: medicine.stockQty
-        });
-        
-        // Update status based on new stock level
+
+        soldItems.push({ name: medicine.name, quantity: item.quantity, newStock: medicine.stockQty });
         if (medicine.stockQty === 0) {
-          medicine.status = 'out_of_stock';
           soldOutItems.push(medicine.name);
-        } else if (medicine.stockQty <= medicine.reorderLevel) {
-          medicine.status = 'low_stock';
+          if (oldStock > 0) stockNotifications.push(() => notificationService.notifyOutOfStock(medicine));
+        } else if (medicine.stockQty <= medicine.reorderLevel && oldStock > medicine.reorderLevel) {
+          stockNotifications.push(() => notificationService.notifyLowStock(medicine));
         }
-        
-        await medicine.save();
-        console.log(`✅ Updated medicine stock: ${item.name}, new stock: ${medicine.stockQty}`);
-        
-        // Send notifications using notification service
-        try {
-          if (medicine.stockQty === 0 && oldStock > 0) {
-            await notificationService.notifyOutOfStock(medicine);
-          } else if (medicine.stockQty <= medicine.reorderLevel && oldStock > medicine.reorderLevel) {
-            await notificationService.notifyLowStock(medicine);
-          }
-        } catch (notifError) {
-          console.error('⚠️ Error sending stock notification:', notifError);
+        continue;
+      }
+
+      // Check if medicine exists (means insufficient stock)
+      const existingMedicine = await Medicine.findById(item.medicineId).select('name stockQty').lean();
+      if (existingMedicine) {
+        await rollbackStock();
+        return res.status(400).json({
+          message: `Insufficient stock for ${item.name}. Available: ${existingMedicine.stockQty}, Required: ${item.quantity}`
+        });
+      }
+
+      // Try atomic decrement on Product
+      const product = await Product.findOneAndUpdate(
+        { _id: item.medicineId, currentStock: { $gte: item.quantity } },
+        { $inc: { currentStock: -item.quantity } },
+        { new: true }
+      );
+
+      if (product) {
+        decrementedItems.push({ type: 'product', id: product._id, quantity: item.quantity });
+        const oldStock = product.currentStock + item.quantity;
+
+        const nextStatus = product.currentStock === 0
+          ? 'out-of-stock'
+          : product.currentStock < product.minStock
+            ? 'low-stock'
+            : product.currentStock > product.maxStock
+              ? 'overstocked'
+              : 'in-stock';
+        if (nextStatus !== product.status) {
+          await Product.findByIdAndUpdate(product._id, { status: nextStatus });
+          product.status = nextStatus;
         }
-      } else {
-        console.log(`⚠️ Not found in medicines, checking products...`);
-        
-        // Try to find in products
-        let product = await Product.findById(item.medicineId);
-        
-        if (product) {
-          console.log(`✅ Found product: ${product.name}, Current stock: ${product.currentStock}`);
-          
-          // Update product stock
-          if (product.currentStock < item.quantity) {
-            console.log(`❌ Insufficient stock for ${item.name}`);
-            return res.status(400).json({ 
-              message: `Insufficient stock for ${item.name}. Available: ${product.currentStock}, Required: ${item.quantity}` 
-            });
+
+        soldItems.push({ name: product.name, quantity: item.quantity, newStock: product.currentStock });
+        if (product.currentStock === 0) {
+          soldOutItems.push(product.name);
+          if (oldStock > 0) {
+            stockNotifications.push(() => notificationService.notifyOutOfStock({
+              _id: product._id,
+              name: product.name,
+              strength: '',
+              stockQty: product.currentStock
+            }));
           }
-          
-          const oldStock = product.currentStock;
-          product.currentStock -= item.quantity;
-          
-          // Track sold item
-          soldItems.push({
+        } else if (product.currentStock < product.minStock && oldStock >= product.minStock) {
+          stockNotifications.push(() => notificationService.notifyLowStock({
+            _id: product._id,
             name: product.name,
-            quantity: item.quantity,
-            newStock: product.currentStock
-          });
-          
-          // Update status based on new stock level
-          if (product.currentStock === 0) {
-            product.status = 'out-of-stock';
-            soldOutItems.push(product.name);
-          } else if (product.currentStock <= product.minStock) {
-            product.status = 'low-stock';
-          } else if (product.currentStock > product.maxStock) {
-            product.status = 'overstocked';
-          } else {
-            product.status = 'in-stock';
-          }
-          
-          await product.save();
-          console.log(`✅ Updated product stock: ${item.name}, new stock: ${product.currentStock}`);
-          
-          // Send notifications using notification service
-          try {
-            if (product.currentStock === 0 && oldStock > 0) {
-              // Create out of stock notification for product
-              await notificationService.notifyOutOfStock({
-                _id: product._id,
-                name: product.name,
-                strength: '',
-                stockQty: product.currentStock
-              });
-            } else if (product.currentStock <= product.minStock && oldStock > product.minStock) {
-              // Create low stock notification for product
-              await notificationService.notifyLowStock({
-                _id: product._id,
-                name: product.name,
-                strength: '',
-                stockQty: product.currentStock,
-                reorderLevel: product.minStock
-              });
-            }
-          } catch (notifError) {
-            console.error('⚠️ Error sending stock notification:', notifError);
-          }
-        } else {
-          console.warn(`⚠️ Item not found in inventory: ${item.name} (${item.medicineId})`);
+            strength: '',
+            stockQty: product.currentStock,
+            reorderLevel: product.minStock
+          }));
         }
+        continue;
+      }
+
+      const existingProduct = await Product.findById(item.medicineId).select('name currentStock').lean();
+      if (existingProduct) {
+        await rollbackStock();
+        return res.status(400).json({
+          message: `Insufficient stock for ${item.name}. Available: ${existingProduct.currentStock}, Required: ${item.quantity}`
+        });
+      }
+
+      await rollbackStock();
+      return res.status(400).json({ message: `Item not found in inventory: ${item.name}` });
+    }
+
+    // Atomically mark order completed only if still pending
+    const completedOrder = await Order.findOneAndUpdate(
+      { _id: req.params.id, status: 'pending' },
+      {
+        $set: {
+          status: 'completed',
+          completedBy: req.user.fullName,
+          completedAt: new Date(),
+          paymentMethod,
+          amountReceived,
+          change
+        }
+      },
+      { new: true }
+    );
+
+    if (!completedOrder) {
+      await rollbackStock();
+      return res.status(409).json({ message: 'Order was already completed or cancelled' });
+    }
+
+    // Dispatch stock notifications only after order is committed
+    for (const sendNotif of stockNotifications) {
+      try {
+        await sendNotif();
+      } catch (notifError) {
+        console.error('⚠️ Error sending stock notification:', notifError);
       }
     }
-    
-    order.status = 'completed';
-    order.completedBy = req.user.fullName;
-    order.completedAt = new Date();
-    order.paymentMethod = paymentMethod;
-    order.amountReceived = amountReceived;
-    order.change = change;
-    
-    await order.save();
 
     // Send sale completion notification to admin
     try {
@@ -458,9 +515,10 @@ router.post('/:id/complete', authenticate, async (req, res) => {
     
     res.json({
       message: 'Order completed successfully and inventory updated',
-      order
+      order: completedOrder
     });
   } catch (error) {
+    await rollbackStock().catch(rbErr => console.error('⚠️ Rollback failed:', rbErr));
     console.error('❌ Error completing order:', error);
     
     // Send failed transaction notification
@@ -479,7 +537,7 @@ router.post('/:id/complete', authenticate, async (req, res) => {
 });
 
 // Cancel order
-router.post('/:id/cancel', authenticate, async (req, res) => {
+router.post('/:id/cancel', authenticate, requireRole('admin', 'pharmacist', 'cashier'), async (req, res) => {
   try {
     const order = await Order.findById(req.params.id);
     
@@ -518,8 +576,8 @@ router.post('/:id/cancel', authenticate, async (req, res) => {
   }
 });
 
-// Create sample orders for testing (development only)
-router.post('/create-sample-data', authenticate, async (req, res) => {
+// Create sample orders for testing (development only, admin only)
+router.post('/create-sample-data', authenticate, requireRole('admin'), async (req, res) => {
   try {
     // Only allow in development
     if (process.env.NODE_ENV === 'production') {

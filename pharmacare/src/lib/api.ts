@@ -249,7 +249,7 @@ class ApiClient {
   }
 
   async updatePrescription(id: string, prescription: any) {
-    return this.request('/prescriptions/${id}', {
+    return this.request(`/prescriptions/${id}`, {
       method: 'PUT',
       body: JSON.stringify(prescription),
     });

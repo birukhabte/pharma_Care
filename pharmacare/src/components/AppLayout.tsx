@@ -1,12 +1,51 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
+import { canRead, getUserRole, Resource } from '@/lib/permissions';
+
+const ROUTE_GUARDS: Array<{ prefix: string; resource: Resource; roles?: string[] }> = [
+  { prefix: '/sales', resource: 'sales', roles: ['admin', 'pharmacist', 'cashier'] },
+  { prefix: '/inventory', resource: 'inventory', roles: ['admin', 'inventory_manager'] },
+  { prefix: '/suppliers', resource: 'suppliers', roles: ['admin', 'inventory_manager'] },
+  { prefix: '/prescriptions', resource: 'prescriptions', roles: ['admin', 'pharmacist'] },
+  { prefix: '/reports', resource: 'reports' },
+  { prefix: '/users', resource: 'users', roles: ['admin'] },
+  { prefix: '/settings', resource: 'settings', roles: ['admin'] },
+  { prefix: '/medicine-management', resource: 'medicines' },
+  { prefix: '/customers', resource: 'customers' },
+];
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [authorized, setAuthorized] = useState(false);
+  const pathname = usePathname();
+  const router = useRouter();
+
+  useEffect(() => {
+    const role = getUserRole();
+    if (!role) {
+      setAuthorized(false);
+      router.replace('/sign-up-login-screen');
+      return;
+    }
+
+    const guard = ROUTE_GUARDS.find((g) => pathname.startsWith(g.prefix));
+    if (guard) {
+      const allowedByResource = canRead(role, guard.resource);
+      const allowedByRole = !guard.roles || guard.roles.includes(role);
+      if (!allowedByResource || !allowedByRole) {
+        setAuthorized(false);
+        router.replace('/dashboard');
+        return;
+      }
+    }
+
+    setAuthorized(true);
+  }, [pathname, router]);
 
   const handleToggleCollapse = useCallback(() => {
     setCollapsed(prev => !prev);
@@ -15,6 +54,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const handleToggleMobile = useCallback(() => {
     setMobileOpen(prev => !prev);
   }, []);
+
+  if (!authorized) {
+    return (
+      <div className="min-h-screen bg-[#f5f7f9] flex items-center justify-center text-slate-500 text-sm">
+        Checking access...
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#f5f7f9] flex">

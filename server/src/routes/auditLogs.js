@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const AuditLog = require('../models/AuditLog');
 const authenticate = require('../middleware/auth');
-const { checkPermission } = require('../middleware/rbac');
+const { checkPermission, requireRole } = require('../middleware/rbac');
 
 // Get all audit logs (admin only)
 router.get('/', authenticate, checkPermission('audit_logs', 'read'), async (req, res) => {
@@ -53,8 +53,8 @@ router.get('/:id', authenticate, checkPermission('audit_logs', 'read'), async (r
   }
 });
 
-// Create audit log (internal use)
-router.post('/', authenticate, async (req, res) => {
+// Create audit log (admin only)
+router.post('/', authenticate, requireRole('admin'), async (req, res) => {
   try {
     const logData = {
       ...req.body,
@@ -74,7 +74,7 @@ router.post('/', authenticate, async (req, res) => {
 });
 
 // Get user activity
-router.get('/user/:userId', authenticate, async (req, res) => {
+router.get('/user/:userId', authenticate, checkPermission('audit_logs', 'read'), async (req, res) => {
   try {
     const logs = await AuditLog.find({ userId: req.params.userId })
       .sort({ timestamp: -1 })
@@ -87,7 +87,7 @@ router.get('/user/:userId', authenticate, async (req, res) => {
 });
 
 // Get entity history
-router.get('/entity/:entity/:entityId', authenticate, async (req, res) => {
+router.get('/entity/:entity/:entityId', authenticate, checkPermission('audit_logs', 'read'), async (req, res) => {
   try {
     const logs = await AuditLog.find({
       entity: req.params.entity,

@@ -2,11 +2,11 @@
   "name": "pharmacare",
   "version": "1.0.0",
   "scripts": {
-    "dev": "next dev -p 5173",
-    "dev:light": "NODE_OPTIONS='--max-old-space-size=1024' next dev -p 5173",
-    "dev:minimal": "NODE_OPTIONS='--max-old-space-size=512' next dev -p 5173",
-    "dev:safe": "NODE_OPTIONS='--max-old-space-size=768' next dev -p 5173",
-    "dev:ultra": "NODE_OPTIONS='--max-old-space-size=256' next dev -p 5173",
+    "dev": "next dev --webpack -p 5173",
+    "dev:light": "NODE_OPTIONS='--max-old-space-size=1024' next dev --webpack -p 5173",
+    "dev:minimal": "NODE_OPTIONS='--max-old-space-size=768' next dev --webpack -p 5173",
+    "dev:safe": "NODE_OPTIONS='--max-old-space-size=768' next dev --webpack -p 5173",
+    "dev:ultra": "NODE_OPTIONS='--max-old-space-size=768' next dev --webpack -p 5173",
     "build": "next build",
     "start": "next start",
     "lint": "next lint"

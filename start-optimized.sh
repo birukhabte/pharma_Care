@@ -22,10 +22,10 @@ echo "Cleaning up ports..."
 check_port 5001
 check_port 5173
 
-# Start backend with minimal resources
-echo -e "${GREEN}Starting backend server (minimal resources)...${NC}"
+# Start backend with reasonable memory limit
+echo -e "${GREEN}Starting backend server...${NC}"
 cd server
-NODE_OPTIONS="--max-old-space-size=256 --optimize-for-size" nohup npm start > ../backend.log 2>&1 &
+NODE_OPTIONS="--max-old-space-size=512" nohup npm start > ../backend.log 2>&1 &
 BACKEND_PID=$!
 echo "Backend PID: $BACKEND_PID"
 
@@ -40,10 +40,10 @@ else
     echo -e "${YELLOW}⚠️ Backend may still be starting...${NC}"
 fi
 
-# Start frontend with ultra-minimal resources
-echo -e "${GREEN}Starting frontend server (ultra-minimal)...${NC}"
+# Start frontend with Turbopack and safe memory limit (no GC thrashing)
+echo -e "${GREEN}Starting frontend server...${NC}"
 cd ../pharmacare
-NODE_OPTIONS="--max-old-space-size=256 --optimize-for-size --gc-interval=100" nohup npm run dev:ultra > ../frontend.log 2>&1 &
+NODE_OPTIONS="--max-old-space-size=1024" nohup npm run dev:light > ../frontend.log 2>&1 &
 FRONTEND_PID=$!
 echo "Frontend PID: $FRONTEND_PID"
 

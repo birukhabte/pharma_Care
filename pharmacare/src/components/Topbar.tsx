@@ -58,8 +58,12 @@ const Topbar = memo(function Topbar({ onMobileMenuToggle, mobileMenuOpen }: Topb
   // Fetch notifications on mount and when notification panel opens
   useEffect(() => {
     fetchNotifications();
-    // Poll for new notifications every 10 seconds
-    const interval = setInterval(fetchNotifications, 10000);
+    // Poll for new notifications every 60 seconds only when tab is visible
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        fetchNotifications();
+      }
+    }, 60000);
     return () => clearInterval(interval);
   }, []);
 

@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import AppLayout from '@/components/AppLayout';
+import TablePagination from '@/components/ui/TablePagination';
 import { getUserRole } from '@/lib/permissions';
 import { api } from '@/lib/api';
 import { toast } from 'sonner';
@@ -117,6 +118,12 @@ function PharmacistView() {
   const [loading, setLoading] = useState(true);
   const [typeFilter, setTypeFilter] = useState<'all' | 'medicine' | 'product'>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, typeFilter, categoryFilter]);
 
   // Load medicines and products on mount
   useEffect(() => {
@@ -222,20 +229,19 @@ function PharmacistView() {
 
   const handleSaveOrder = async () => {
     if (cart.length === 0) {
-      alert('Please add items to cart');
+      toast.error('Please add items to cart');
       return;
     }
-    if (!customerName) {
-      alert('Please enter customer name');
+    if (!customerName.trim()) {
+      toast.error('Please enter customer name');
       return;
     }
 
     try {
-      // Save order to database
       const { api } = await import('@/lib/api');
       await api.createOrder({
-        customerName,
-        customerPhone,
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim(),
         items: cart.map(item => ({
           medicineId: item.id,
           name: item.name,
@@ -249,162 +255,241 @@ function PharmacistView() {
         total,
       });
 
-      alert('Order saved successfully! Cashier can now complete the payment.');
-      
-      // Reset form
+      toast.success('Order saved! Cashier can now complete the payment.');
       setCart([]);
       setCustomerName('');
       setCustomerPhone('');
       setDiscount(0);
     } catch (error: any) {
       console.error('Failed to save order:', error);
-      alert('Failed to save order: ' + (error.message || 'Unknown error'));
+      toast.error('Failed to save order: ' + (error.message || 'Unknown error'));
     }
   };
 
   return (
     <AppLayout>
-      <div className="flex flex-col h-full">
-        <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-col gap-6">
+        {/* Page Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-slate-800">Sales / POS - Pharmacist</h1>
-            <p className="text-sm text-slate-500 mt-0.5">Prepare orders for customers - Cashier will complete payment</p>
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Sales / POS — Pharmacist</h1>
+            <p className="text-sm text-slate-500 mt-0.5">
+              Prepare customer orders for checkout at the cashier counter
+            </p>
           </div>
-          <div className="flex items-center gap-2 text-xs text-teal-600 bg-teal-50 border border-teal-200 px-3 py-1.5 rounded-full font-medium">
-            <Package size={13} />
+          <div className="inline-flex items-center gap-2 text-xs text-[#0066CC] bg-blue-50 border border-blue-200/80 px-3.5 py-1.5 rounded-full font-semibold self-start sm:self-auto">
+            <Package size={14} />
             Order Preparation
           </div>
         </div>
 
-        <div className="flex gap-5 flex-1 min-h-0">
-          {/* Medicine Catalog */}
-          <div className="flex-1 flex flex-col min-w-0">
-            <div className="relative mb-3">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                placeholder="Search medicines and products..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-9 pr-4 py-2.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
-              />
-            </div>
+        <div className="flex flex-col lg:flex-row gap-6 items-start">
+          {/* Medicine & Product Catalog */}
+          <div className="flex-1 w-full min-w-0 flex flex-col gap-4">
+            {/* Search & Filter Toolbar */}
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs space-y-3">
+              <div className="relative">
+                <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Search medicines, generic names, or products..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0066CC]/25 focus:border-[#0066CC] transition-all"
+                />
+              </div>
 
-            {/* Filters */}
-            <div className="flex items-center gap-2 mb-3 flex-wrap">
-              <span className="text-xs font-medium text-slate-600">Type:</span>
-              <button
-                onClick={() => setTypeFilter('all')}
-                className={`px-3 py-1 text-xs rounded-lg transition-colors ${
-                  typeFilter === 'all'
-                    ? 'bg-teal-600 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                All
-              </button>
-              <button
-                onClick={() => setTypeFilter('medicine')}
-                className={`px-3 py-1 text-xs rounded-lg transition-colors ${
-                  typeFilter === 'medicine'
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                Medicines
-              </button>
-              <button
-                onClick={() => setTypeFilter('product')}
-                className={`px-3 py-1 text-xs rounded-lg transition-colors ${
-                  typeFilter === 'product'
-                    ? 'bg-purple-600 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                Products
-              </button>
-
-              <span className="text-xs font-medium text-slate-600 ml-4">Category:</span>
-              <select
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                className="px-3 py-1 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white text-slate-700"
-              >
-                {categories.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat === 'all' ? 'All Categories' : cat}
-                  </option>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider mr-1">
+                  Type:
+                </span>
+                {([
+                  { id: 'all', label: 'All' },
+                  { id: 'medicine', label: 'Medicines' },
+                  { id: 'product', label: 'Products' },
+                ] as const).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setTypeFilter(t.id)}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+                      typeFilter === t.id
+                        ? 'bg-[#0066CC] text-white shadow-xs'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
                 ))}
-              </select>
 
-              <span className="text-xs text-slate-400 ml-auto">
-                {filtered.length} items
-              </span>
+                <div className="flex items-center gap-2 sm:ml-3">
+                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                    Category:
+                  </span>
+                  <select
+                    value={categoryFilter}
+                    onChange={(e) => setCategoryFilter(e.target.value)}
+                    className="px-3 py-1.5 text-xs font-medium border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0066CC]/25 focus:border-[#0066CC] bg-white text-slate-700"
+                  >
+                    {categories.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat === 'all' ? 'All Categories' : cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <span className="text-xs font-medium text-slate-400 ml-auto">
+                  {filtered.length} items
+                </span>
+              </div>
             </div>
 
-            <div className="grid grid-cols-2 xl:grid-cols-3 gap-3 overflow-y-auto pr-1 flex-1">
+            {/* Medicines & Products Table */}
+            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
               {loading ? (
-                <div className="col-span-full flex flex-col items-center justify-center py-12">
-                  <Loader2 size={32} className="animate-spin text-teal-600 mb-2" />
+                <div className="flex flex-col items-center justify-center py-16">
+                  <Loader2 size={32} className="animate-spin text-[#0066CC] mb-2" />
                   <p className="text-sm text-slate-500">Loading inventory...</p>
                 </div>
               ) : filtered.length === 0 ? (
-                <div className="col-span-full flex flex-col items-center justify-center py-12">
-                  <Package size={32} className="text-slate-300 mb-2" />
+                <div className="flex flex-col items-center justify-center py-16">
+                  <Package size={36} className="text-slate-300 mb-2" />
                   <p className="text-sm text-slate-500">
-                    {search ? 'No items match your search' : 'No items available'}
+                    {search ? 'No medicines or products match your search' : 'No items available'}
                   </p>
                 </div>
               ) : (
-                filtered.map((med) => {
-                  const inCart = cart.find((i) => i.id === med.id);
-                  return (
-                    <button
-                      key={med.id}
-                      onClick={() => addToCart(med)}
-                      className={`text-left p-3.5 rounded-xl border transition-all ${
-                        inCart ? 'border-teal-400 bg-teal-50' : 'border-slate-200 bg-white hover:border-teal-300'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2 mb-1.5">
-                        <p className="text-sm font-semibold text-slate-800">{med.name}</p>
-                        {inCart && (
-                          <span className="w-5 h-5 bg-teal-500 rounded-full flex items-center justify-center text-white text-xs font-bold">
-                            {inCart.quantity}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-slate-400 mb-2">{med.generic}</p>
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full">{med.category}</span>
-                        <span className="text-sm font-bold text-teal-700">Br {med.price.toFixed(2)}</span>
-                      </div>
-                      <div className="flex items-center justify-between mt-1">
-                        <span className="text-xs text-slate-400">Stock: {med.stock}</span>
-                        <span className={`text-xs px-1.5 py-0.5 rounded ${med.type === 'medicine' ? 'bg-blue-50 text-blue-600' : 'bg-purple-50 text-purple-600'}`}>
-                          {med.type === 'medicine' ? 'Medicine' : 'Product'}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })
+                <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200">
+                      <tr>
+                        <th className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                          Medicine / Product
+                        </th>
+                        <th className="py-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                          Type
+                        </th>
+                        <th className="py-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 hidden sm:table-cell">
+                          Category
+                        </th>
+                        <th className="py-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 text-right">
+                          Stock
+                        </th>
+                        <th className="py-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 text-right">
+                          Price
+                        </th>
+                        <th className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-slate-500 text-right">
+                          Action
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filtered
+                        .slice((currentPage - 1) * pageSize, currentPage * pageSize)
+                        .map((med) => {
+                        const inCart = cart.find((i) => i.id === med.id);
+                        const isLowStock = med.stock > 0 && med.stock <= 10;
+                        const isOut = med.stock <= 0;
+                        return (
+                          <tr
+                            key={med.id}
+                            className={`transition-colors ${
+                              inCart ? 'bg-blue-50/40' : 'hover:bg-slate-50/80'
+                            }`}
+                          >
+                            <td className="py-3 px-4">
+                              <p className="text-sm font-semibold text-slate-900">{med.name}</p>
+                              {med.generic && med.generic !== med.name && (
+                                <p className="text-xs text-slate-400 truncate max-w-[220px]">{med.generic}</p>
+                              )}
+                            </td>
+                            <td className="py-3 px-3">
+                              <span
+                                className={`inline-flex text-[11px] font-semibold px-2 py-0.5 rounded-md ${
+                                  med.type === 'medicine'
+                                    ? 'bg-blue-50 text-[#0066CC]'
+                                    : 'bg-indigo-50 text-indigo-600'
+                                }`}
+                              >
+                                {med.type === 'medicine' ? 'Medicine' : 'Product'}
+                              </span>
+                            </td>
+                            <td className="py-3 px-3 hidden sm:table-cell">
+                              <span className="inline-flex text-[11px] font-medium bg-slate-100 text-slate-600 px-2.5 py-0.5 rounded-full">
+                                {med.category}
+                              </span>
+                            </td>
+                            <td className="py-3 px-3 text-right">
+                              <span
+                                className={`inline-flex text-[11px] font-semibold px-2 py-0.5 rounded-md tabular-nums ${
+                                  isOut
+                                    ? 'bg-red-50 text-red-600'
+                                    : isLowStock
+                                      ? 'bg-amber-50 text-amber-700'
+                                      : 'bg-slate-100 text-slate-700'
+                                }`}
+                              >
+                                {med.stock}
+                              </span>
+                            </td>
+                            <td className="py-3 px-3 text-right text-sm font-bold text-[#0066CC] tabular-nums whitespace-nowrap">
+                              Br {med.price.toFixed(2)}
+                            </td>
+                            <td className="py-3 px-4 text-right whitespace-nowrap">
+                              <button
+                                type="button"
+                                disabled={isOut}
+                                onClick={() => addToCart(med)}
+                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                                  isOut
+                                    ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                                    : inCart
+                                      ? 'bg-[#00448A] hover:bg-[#003366] text-white'
+                                      : 'bg-[#0066CC] hover:bg-[#0055AD] text-white'
+                                }`}
+                              >
+                                <Plus size={13} />
+                                {isOut ? 'Out of Stock' : inCart ? `Add (${inCart.quantity})` : 'Add to Cart'}
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {!loading && filtered.length > 0 && (
+                <TablePagination
+                  currentPage={currentPage}
+                  totalItems={filtered.length}
+                  pageSize={pageSize}
+                  onPageChange={setCurrentPage}
+                  onPageSizeChange={(size) => {
+                    setPageSize(size);
+                    setCurrentPage(1);
+                  }}
+                />
               )}
             </div>
           </div>
 
-          {/* Cart */}
-          <div className="w-80 flex flex-col bg-white border border-slate-200 rounded-2xl overflow-hidden">
-            <div className="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between">
+          {/* Sticky Order Cart */}
+          <div className="w-full lg:w-96 lg:sticky lg:top-6 flex flex-col bg-white border border-slate-200/90 rounded-2xl shadow-sm overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
               <div className="flex items-center gap-2">
-                <ShoppingCart size={16} className="text-teal-600" />
-                <span className="font-semibold text-slate-800 text-sm">Order Cart</span>
+                <div className="w-8 h-8 rounded-lg bg-blue-50 text-[#0066CC] flex items-center justify-center">
+                  <ShoppingCart size={16} />
+                </div>
+                <span className="font-semibold text-slate-900 text-sm">Order Cart</span>
               </div>
-              <span className="text-xs bg-teal-100 text-teal-700 font-semibold px-2 py-0.5 rounded-full">
+              <span className="text-xs bg-blue-50 text-[#0066CC] border border-blue-200/80 font-semibold px-2.5 py-0.5 rounded-full">
                 {cart.reduce((s, i) => s + i.quantity, 0)} items
               </span>
             </div>
 
-            <div className="px-4 pt-3 pb-2 space-y-2">
+            <div className="px-5 pt-4 pb-3 space-y-2.5 border-b border-slate-100">
               <div className="relative">
                 <User size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
@@ -412,7 +497,7 @@ function PharmacistView() {
                   placeholder="Customer name *"
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0066CC]/25 focus:border-[#0066CC]"
                 />
               </div>
               <input
@@ -420,53 +505,64 @@ function PharmacistView() {
                 placeholder="Phone number (optional)"
                 value={customerPhone}
                 onChange={(e) => setCustomerPhone(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0066CC]/25 focus:border-[#0066CC]"
               />
             </div>
 
-            <div className="flex-1 overflow-y-auto px-4 py-2 space-y-2">
+            <div className="max-h-72 overflow-y-auto px-5 py-3 space-y-2.5">
               {cart.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-32 text-slate-300">
-                  <ShoppingCart size={28} className="mb-2" />
-                  <p className="text-xs">Cart is empty</p>
+                <div className="flex flex-col items-center justify-center py-10 text-slate-300">
+                  <ShoppingCart size={32} className="mb-2" />
+                  <p className="text-xs text-slate-400">Select items from the catalog to add</p>
                 </div>
               ) : (
                 cart.map((item) => (
-                  <div key={item.id} className="flex items-center gap-2 py-2 border-b border-slate-50">
+                  <div
+                    key={item.id}
+                    className="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50/80 border border-slate-100"
+                  >
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-medium text-slate-800 truncate">{item.name}</p>
-                      <p className="text-xs text-slate-400">Br {item.price.toFixed(2)} each</p>
+                      <p className="text-xs font-semibold text-slate-800 truncate">{item.name}</p>
+                      <p className="text-[11px] text-slate-400">Br {item.price.toFixed(2)} each</p>
                     </div>
                     <div className="flex items-center gap-1">
                       <button
+                        type="button"
                         onClick={() => updateQty(item.id, -1)}
-                        className="w-6 h-6 rounded-full border border-slate-200 flex items-center justify-center hover:bg-slate-100"
+                        className="w-6 h-6 rounded-lg border border-slate-200 bg-white flex items-center justify-center hover:bg-slate-100"
                       >
                         <Minus size={10} />
                       </button>
-                      <span className="w-6 text-center text-xs font-semibold">{item.quantity}</span>
+                      <span className="w-6 text-center text-xs font-bold tabular-nums">{item.quantity}</span>
                       <button
+                        type="button"
                         onClick={() => updateQty(item.id, 1)}
-                        className="w-6 h-6 rounded-full border border-slate-200 flex items-center justify-center hover:bg-slate-100"
+                        className="w-6 h-6 rounded-lg border border-slate-200 bg-white flex items-center justify-center hover:bg-slate-100"
                       >
                         <Plus size={10} />
                       </button>
                     </div>
-                    <div className="text-right min-w-[48px]">
-                      <p className="text-xs font-semibold">Br {(item.price * item.quantity).toFixed(2)}</p>
+                    <div className="text-right min-w-[56px]">
+                      <p className="text-xs font-bold text-slate-800 tabular-nums">
+                        Br {(item.price * item.quantity).toFixed(2)}
+                      </p>
                     </div>
-                    <button onClick={() => removeFromCart(item.id)} className="text-slate-300 hover:text-red-400">
-                      <X size={13} />
+                    <button
+                      type="button"
+                      onClick={() => removeFromCart(item.id)}
+                      className="text-slate-400 hover:text-red-500 p-0.5"
+                    >
+                      <X size={14} />
                     </button>
                   </div>
                 ))
               )}
             </div>
 
-            <div className="border-t border-slate-100 px-4 py-3 space-y-2">
+            <div className="border-t border-slate-100 px-5 py-3.5 space-y-2.5 bg-slate-50/40">
               <div className="flex items-center justify-between text-xs text-slate-500">
                 <span>Subtotal</span>
-                <span>Br {subtotal.toFixed(2)}</span>
+                <span className="font-medium tabular-nums">Br {subtotal.toFixed(2)}</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-xs text-slate-500">Discount</span>
@@ -476,24 +572,29 @@ function PharmacistView() {
                   max={100}
                   value={discount}
                   onChange={(e) => setDiscount(Math.min(100, Math.max(0, Number(e.target.value))))}
-                  className="w-14 px-2 py-1 text-xs border border-slate-200 rounded-md focus:outline-none focus:ring-1 focus:ring-teal-500 text-center"
+                  className="w-14 px-2 py-1 text-xs border border-slate-200 bg-white rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0066CC]/25 focus:border-[#0066CC] text-center"
                 />
                 <span className="text-xs text-slate-400">%</span>
                 {discountAmount > 0 && (
-                  <span className="ml-auto text-xs text-emerald-600">-Br {discountAmount.toFixed(2)}</span>
+                  <span className="ml-auto text-xs font-medium text-emerald-600 tabular-nums">
+                    -Br {discountAmount.toFixed(2)}
+                  </span>
                 )}
               </div>
-              <div className="flex items-center justify-between pt-1 border-t border-slate-100">
-                <span className="text-sm font-bold text-slate-800">Total</span>
-                <span className="text-base font-bold text-teal-700">Br {total.toFixed(2)}</span>
+              <div className="flex items-center justify-between pt-2 border-t border-slate-200/70">
+                <span className="text-sm font-bold text-slate-900">Total</span>
+                <span className="text-lg font-bold text-[#0066CC] tabular-nums">
+                  Br {total.toFixed(2)}
+                </span>
               </div>
             </div>
 
-            <div className="px-4 pb-4">
+            <div className="px-5 pb-5 pt-1">
               <button
+                type="button"
                 onClick={handleSaveOrder}
-                disabled={cart.length === 0 || !customerName}
-                className="w-full py-3 bg-green-600 hover:bg-green-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-semibold text-sm rounded-xl transition-colors flex items-center justify-center gap-2"
+                disabled={cart.length === 0 || !customerName.trim()}
+                className="w-full py-3 bg-[#0066CC] hover:bg-[#0055AD] disabled:bg-slate-200 disabled:text-slate-400 text-white font-semibold text-sm rounded-xl transition-colors flex items-center justify-center gap-2 shadow-xs"
               >
                 <FileText size={16} />
                 Save Order for Cashier

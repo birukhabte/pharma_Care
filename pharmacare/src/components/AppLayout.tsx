@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 import { canRead, getUserRole, Resource } from '@/lib/permissions';
+import { useTranslation } from '@/i18n';
 
 const ROUTE_GUARDS: Array<{ prefix: string; resource: Resource; roles?: string[] }> = [
   { prefix: '/sales', resource: 'sales', roles: ['admin', 'pharmacist', 'cashier'] },
@@ -24,6 +25,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [authorized, setAuthorized] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
+  const { t } = useTranslation();
 
   useEffect(() => {
     const role = getUserRole();
@@ -58,7 +60,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   if (!authorized) {
     return (
       <div className="min-h-screen bg-[#f5f7f9] flex items-center justify-center text-slate-500 text-sm">
-        Checking access...
+        {t('common.checkingAccess')}
       </div>
     );
   }
@@ -96,7 +98,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           mobileMenuOpen={mobileOpen}
         />
         <main className="flex-1 overflow-auto bg-[#f5f7f9]">
-          <div className="max-w-screen-2xl mx-auto px-0 py-8">
+          <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
             {children}
           </div>
         </main>

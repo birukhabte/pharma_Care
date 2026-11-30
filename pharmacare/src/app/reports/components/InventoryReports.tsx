@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import TablePagination from '@/components/ui/TablePagination';
 import {
   Package,
   AlertTriangle,
@@ -146,6 +147,12 @@ const MOCK_MOVEMENTS: StockMovement[] = [
 export default function InventoryReports() {
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterCategory, setFilterCategory] = useState<string>('all');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filterStatus, filterCategory]);
 
   const inventoryStats = useMemo(() => {
     const total = MOCK_INVENTORY.length;
@@ -320,7 +327,9 @@ export default function InventoryReports() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
-                {filteredInventory.map((item) => (
+                {filteredInventory
+                  .slice((currentPage - 1) * pageSize, currentPage * pageSize)
+                  .map((item) => (
                   <tr key={item.id} className="hover:bg-slate-50">
                     <td className="px-6 py-4">
                       <div>
@@ -384,6 +393,18 @@ export default function InventoryReports() {
               </tbody>
             </table>
           </div>
+          {filteredInventory.length > 0 && (
+            <TablePagination
+              currentPage={currentPage}
+              totalItems={filteredInventory.length}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setCurrentPage(1);
+              }}
+            />
+          )}
         </div>
 
         {/* Recent Stock Movements */}

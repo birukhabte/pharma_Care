@@ -19,6 +19,8 @@ import {
   Check,
   AlertCircle,
 } from 'lucide-react';
+import { useTranslation } from '@/i18n';
+import LanguageSwitcher from '@/components/LanguageSwitcher';
 
 type LoginFormData = {
   email: string;
@@ -26,10 +28,10 @@ type LoginFormData = {
 };
 
 const demoCredentials = [
-  { role: 'Administrator', email: 'admin@pharmacare.et', password: 'Pharma@2026', icon: ShieldCheck },
-  { role: 'Pharmacist', email: 'tigist.haile@pharmacare.et', password: 'Staff@2026', icon: Pill },
-  { role: 'Inventory Manager', email: 'dawit.tesfaye@pharmacare.et', password: 'Invent@2026', icon: Package },
-  { role: 'Cashier', email: 'meron.bekele@pharmacare.et', password: 'Cashier@2026', icon: CreditCard },
+  { roleKey: 'roles.admin', email: 'admin@pharmacare.et', password: 'Pharma@2026', icon: ShieldCheck },
+  { roleKey: 'roles.pharmacist', email: 'tigist.haile@pharmacare.et', password: 'Staff@2026', icon: Pill },
+  { roleKey: 'roles.inventory_manager', email: 'dawit.tesfaye@pharmacare.et', password: 'Invent@2026', icon: Package },
+  { roleKey: 'roles.cashier', email: 'meron.bekele@pharmacare.et', password: 'Cashier@2026', icon: CreditCard },
 ];
 
 function CaduceusIllustration() {
@@ -99,7 +101,7 @@ function MedicineBottleIllustration() {
   );
 }
 
-function CopyButton({ text }: { text: string }) {
+function CopyButton({ text, title }: { text: string; title: string }) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = (e: React.MouseEvent) => {
@@ -114,7 +116,7 @@ function CopyButton({ text }: { text: string }) {
       type="button"
       onClick={handleCopy}
       className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] text-slate-500 hover:text-slate-800 hover:bg-slate-200/70 transition-colors cursor-pointer"
-      title="Copy"
+      title={title}
     >
       {copied ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} />}
     </button>
@@ -127,6 +129,7 @@ export default function AuthForm() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [demoOpen, setDemoOpen] = useState(false);
   const router = useRouter();
+  const { t } = useTranslation();
 
   const showDemoAccounts =
     process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
@@ -142,10 +145,10 @@ export default function AuthForm() {
       const { api } = await import('@/lib/api');
       await api.login(data.email, data.password);
       const user = JSON.parse(localStorage.getItem('user') || '{}');
-      toast.success(`Welcome back, ${user.fullName}!`);
+      toast.success(t('auth.welcomeToast', { name: user.fullName || '' }));
       router.push('/dashboard');
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Invalid credentials';
+      const message = error instanceof Error ? error.message : t('auth.invalidCredentials');
       setAuthError(message);
       toast.error(message);
     } finally {
@@ -162,7 +165,7 @@ export default function AuthForm() {
     loginForm.setValue('email', cred.email, { shouldValidate: true });
     loginForm.setValue('password', cred.password, { shouldValidate: true });
     setAuthError(null);
-    toast.info(`${cred.role} credentials filled`);
+    toast.info(t('auth.demoFilledToast', { role: t(cred.roleKey) }));
   };
 
   const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -173,16 +176,19 @@ export default function AuthForm() {
       <div className="w-full md:w-[34%] lg:w-[32%] bg-[#3D3D3D] text-white flex flex-col items-center justify-center px-8 py-12 select-none">
         <CaduceusIllustration />
         <h1 className="mt-6 text-center text-3xl sm:text-4xl font-normal italic tracking-wide leading-snug text-white">
-          Pharmacy
+          {t('auth.brandTitleLine1')}
           <br />
-          Management
+          {t('auth.brandTitleLine2')}
           <br />
-          System
+          {t('auth.brandTitleLine3')}
         </h1>
       </div>
 
       {/* Right Light Form Panel */}
-      <div className="flex-1 flex items-center justify-center px-6 py-10 sm:px-12 bg-[#F2F2F2]">
+      <div className="flex-1 flex items-center justify-center px-6 py-10 sm:px-12 bg-[#F2F2F2] relative">
+        <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
+          <LanguageSwitcher variant="light" />
+        </div>
         <div className="w-full max-w-xl flex items-stretch gap-8 sm:gap-12">
           {/* Vertical Blue Accent Line */}
           <div className="hidden sm:block w-[2px] bg-[#0066CC] rounded-full self-stretch my-2" />
@@ -192,7 +198,7 @@ export default function AuthForm() {
             {/* Medicine Bottle + Sign In Header */}
             <div className="text-center mb-6">
               <MedicineBottleIllustration />
-              <h2 className="mt-2 text-lg font-bold text-slate-900">Sign In</h2>
+              <h2 className="mt-2 text-lg font-bold text-slate-900">{t('auth.signInTitle')}</h2>
             </div>
 
             {authError && (
@@ -212,23 +218,23 @@ export default function AuthForm() {
                   htmlFor="login-email"
                   className="block text-sm italic text-slate-800 mb-1"
                 >
-                  User Name
+                  {t('auth.userNameLabel')}
                 </label>
                 <input
                   id="login-email"
                   type="email"
                   autoComplete="email"
-                  placeholder="admin@pharmacare.et"
+                  placeholder={t('auth.emailPlaceholder')}
                   className={`w-full h-9 px-3 rounded border bg-white text-sm text-slate-800 placeholder:text-slate-400 outline-none transition-colors ${
                     loginForm.formState.errors.email
                       ? 'border-red-400 focus:border-red-500'
                       : 'border-slate-300 focus:border-[#0066CC]'
                   }`}
                   {...loginForm.register('email', {
-                    required: 'User Name (email) is required',
+                    required: t('auth.emailRequired'),
                     pattern: {
                       value: emailPattern,
-                      message: 'Enter a valid email address',
+                      message: t('auth.emailInvalid'),
                     },
                   })}
                 />
@@ -245,28 +251,28 @@ export default function AuthForm() {
                   htmlFor="login-password"
                   className="block text-sm italic text-slate-800 mb-1"
                 >
-                  Password
+                  {t('auth.passwordLabel')}
                 </label>
                 <div className="relative">
                   <input
                     id="login-password"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="current-password"
-                    placeholder="Enter password"
+                    placeholder={t('auth.passwordPlaceholder')}
                     className={`w-full h-9 pl-3 pr-9 rounded border bg-white text-sm text-slate-800 placeholder:text-slate-400 outline-none transition-colors ${
                       loginForm.formState.errors.password
                         ? 'border-red-400 focus:border-red-500'
                         : 'border-slate-300 focus:border-[#0066CC]'
                     }`}
                     {...loginForm.register('password', {
-                      required: 'Password is required',
-                      minLength: { value: 6, message: 'Minimum 6 characters' },
+                      required: t('auth.passwordRequired'),
+                      minLength: { value: 6, message: t('auth.passwordMinLength') },
                     })}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
                     className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
                   >
                     {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
@@ -289,12 +295,12 @@ export default function AuthForm() {
                   {isLoading ? (
                     <>
                       <Loader2 size={14} className="animate-spin" />
-                      <span>Signing In...</span>
+                      <span>{t('auth.signingIn')}</span>
                     </>
                   ) : (
                     <>
                       <KeyRound size={14} />
-                      <span>Sign In</span>
+                      <span>{t('auth.signInButton')}</span>
                     </>
                   )}
                 </button>
@@ -306,7 +312,7 @@ export default function AuthForm() {
                   className="flex-1 h-9 px-4 rounded-full bg-[#0066CC] hover:bg-[#0055AD] active:bg-[#00448A] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm border border-[#004C99] transition-colors disabled:opacity-60 cursor-pointer"
                 >
                   <RotateCcw size={14} />
-                  <span>Reset</span>
+                  <span>{t('auth.resetButton')}</span>
                 </button>
               </div>
             </form>
@@ -322,7 +328,7 @@ export default function AuthForm() {
                 >
                   <span className="inline-flex items-center gap-1.5">
                     <ShieldCheck size={14} className="text-[#0066CC]" />
-                    Demo Accounts (4 Roles)
+                    {t('auth.demoAccountsTitle')}
                   </span>
                   <ChevronDown
                     size={14}
@@ -342,11 +348,11 @@ export default function AuthForm() {
                           <div className="min-w-0">
                             <p className="text-xs font-semibold text-slate-800 inline-flex items-center gap-1">
                               <RoleIcon size={12} className="text-[#0066CC]" />
-                              {cred.role}
+                              {t(cred.roleKey)}
                             </p>
                             <div className="flex items-center gap-1 text-[11px] text-slate-500 font-mono">
                               <span className="truncate">{cred.email}</span>
-                              <CopyButton text={cred.email} />
+                              <CopyButton text={cred.email} title={t('auth.copyTooltip')} />
                             </div>
                           </div>
                           <button
@@ -354,7 +360,7 @@ export default function AuthForm() {
                             onClick={() => fillCredentials(cred)}
                             className="px-2.5 py-1 rounded-full bg-[#0066CC] hover:bg-[#0055AD] text-white text-[11px] font-semibold flex-shrink-0 cursor-pointer"
                           >
-                            Use
+                            {t('auth.demoUseButton')}
                           </button>
                         </div>
                       );

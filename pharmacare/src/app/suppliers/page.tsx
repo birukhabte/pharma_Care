@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import AppLayout from '@/components/AppLayout';
+import TablePagination from '@/components/ui/TablePagination';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import {
@@ -131,6 +132,12 @@ export default function SuppliersPage() {
   const [sortKey, setSortKey] = useState<SortKey>('name');
   const [sortAsc, setSortAsc] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, filterStatus]);
 
   useEffect(() => {
     loadSuppliers();
@@ -361,7 +368,9 @@ export default function SuppliersPage() {
                     </td>
                   </tr>
                 ) : (
-                  filtered.map((supplier) => {
+                  filtered
+                    .slice((currentPage - 1) * pageSize, currentPage * pageSize)
+                    .map((supplier) => {
                     const cfg = statusConfig[supplier.status];
                     return (
                       <tr key={supplier.id} className="hover:bg-slate-50 transition-colors">
@@ -408,6 +417,18 @@ export default function SuppliersPage() {
               </tbody>
             </table>
           </div>
+          {!loading && filtered.length > 0 && (
+            <TablePagination
+              currentPage={currentPage}
+              totalItems={filtered.length}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setCurrentPage(1);
+              }}
+            />
+          )}
         </div>
       </div>
 

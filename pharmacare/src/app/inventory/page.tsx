@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import AppLayout from '@/components/AppLayout';
+import TablePagination from '@/components/ui/TablePagination';
 import { api } from '@/lib/api';
 import {
   Package,
@@ -57,7 +58,8 @@ export default function InventoryPage() {
   const [loading, setLoading] = useState(false);
   const [medicines, setMedicines] = useState<InventoryItem[]>([]);
   const [products, setProducts] = useState<InventoryItem[]>([]);
-  const [displayCount, setDisplayCount] = useState(20); // Start with 20 items
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [formData, setFormData] = useState({
     name: '',
     category: '',
@@ -72,34 +74,13 @@ export default function InventoryPage() {
     price: '',
   });
 
-  // Intersection Observer for lazy loading
-  const observerTarget = React.useRef<HTMLTableRowElement>(null);
-
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting && !loading) {
-          // Load more items when scrolling to bottom
-          setDisplayCount((prev) => prev + 20);
-        }
-      },
-      { threshold: 0.1 }
-    );
-
-    if (observerTarget.current) {
-      observer.observe(observerTarget.current);
-    }
-
-    return () => {
-      if (observerTarget.current) {
-        observer.unobserve(observerTarget.current);
-      }
-    };
-  }, [loading]);
+    setCurrentPage(1);
+  }, [search, filterStatus, categoryFilter, activeTab]);
 
   // Load data when tab changes
   useEffect(() => {
-    setDisplayCount(20); // Reset display count when switching tabs
+    setCurrentPage(1);
     if (activeTab === 'medicine') {
       loadMedicines();
     } else {
@@ -324,9 +305,7 @@ export default function InventoryPage() {
       });
   }, [tabFilteredData, search, filterStatus, categoryFilter, sortKey, sortAsc]);
 
-  // Only display a subset of filtered items for lazy loading
-  const displayedItems = filtered.slice(0, displayCount);
-  const hasMore = displayCount < filtered.length;
+  const displayedItems = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const getStockBarWidth = (current: number, max: number) => {
     const pct = Math.min((current / max) * 100, 100);
@@ -636,19 +615,23 @@ export default function InventoryPage() {
                         </tr>
                       );
                     })}
-                    {/* Lazy load trigger */}
-                    {hasMore && (
-                      <tr ref={observerTarget}>
-                        <td colSpan={activeTab === 'medicine' ? 8 : 6} className="text-center py-4 text-slate-400 text-sm">
-                          Loading more items...
-                        </td>
-                      </tr>
-                    )}
                   </>
                 )}
               </tbody>
             </table>
           </div>
+          {!loading && filtered.length > 0 && (
+            <TablePagination
+              currentPage={currentPage}
+              totalItems={filtered.length}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setCurrentPage(1);
+              }}
+            />
+          )}
         </div>
       </div>
 

@@ -5,6 +5,7 @@
 	body {
 		padding: 0;
 		margin: 0;
+		overflow-x: clip;
 		font-family: 'DM Sans', 'Noto Sans Ethiopic', system-ui, -apple-system, sans-serif;
 	}
 

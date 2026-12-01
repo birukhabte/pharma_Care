@@ -40,6 +40,21 @@ export default function PersistentShell({ children }: { children: React.ReactNod
     setMobileOpen(false);
   }, [pathname]);
 
+  // Close mobile drawer on Escape key and lock background scroll while open
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [mobileOpen]);
+
   const role = mounted ? getUserRole() : null;
 
   const isAllowed = useMemo(() => {
@@ -76,7 +91,7 @@ export default function PersistentShell({ children }: { children: React.ReactNod
   }
 
   return (
-    <div className="min-h-screen bg-[#E2EFF5] flex">
+    <div className="min-h-screen bg-[#E2EFF5] flex overflow-x-clip">
       {/* Mobile overlay */}
       {mobileOpen && (
         <div
@@ -93,7 +108,7 @@ export default function PersistentShell({ children }: { children: React.ReactNod
           ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
         `}
       >
-        <Sidebar collapsed={collapsed} onToggle={handleToggleCollapse} />
+        <Sidebar collapsed={collapsed} mobileOpen={mobileOpen} onToggle={handleToggleCollapse} />
       </div>
 
       {/* Main content */}

@@ -56,7 +56,7 @@ export default function LanguageSwitcher({
       role="group"
       aria-label={t('language.switchTo')}
     >
-      <Languages size={14} className="text-slate-500 ml-1.5 mr-0.5 flex-shrink-0" />
+      <Languages size={14} className="text-slate-500 ml-1.5 mr-0.5 hidden sm:block flex-shrink-0" />
       {options.map((opt) => {
         const active = locale === opt.code;
         return (
@@ -64,7 +64,7 @@ export default function LanguageSwitcher({
             key={opt.code}
             type="button"
             onClick={() => setLocale(opt.code)}
-            className={`px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
+            className={`px-2 sm:px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
               active
                 ? 'bg-[#0066CC] text-white shadow-xs font-semibold'
                 : 'text-slate-600 hover:bg-slate-100'

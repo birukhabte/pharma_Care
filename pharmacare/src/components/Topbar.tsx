@@ -167,11 +167,11 @@ const Topbar = memo(function Topbar({ onMobileMenuToggle, mobileMenuOpen }: Topb
 
   return (
     <header 
-      className="h-16 bg-[#E2EFF5]/95 backdrop-blur-sm border-b border-[#C6D9E3] flex items-center px-4 sm:px-6 lg:px-8 gap-4 sticky top-0 z-20"
+      className="h-16 bg-[#E2EFF5]/95 backdrop-blur-sm border-b border-[#C6D9E3] flex items-center px-3 sm:px-6 lg:px-8 gap-2 sm:gap-4 sticky top-0 z-20"
     >
       {/* Mobile menu toggle */}
       <button
-        className="lg:hidden p-1.5 rounded-lg hover:bg-white/60 transition-colors"
+        className="lg:hidden p-1.5 rounded-lg hover:bg-white/60 transition-colors flex-shrink-0"
         onClick={onMobileMenuToggle}
         aria-label={t('topbar.toggleMenu')}
       >
@@ -179,8 +179,8 @@ const Topbar = memo(function Topbar({ onMobileMenuToggle, mobileMenuOpen }: Topb
       </button>
 
       {/* Welcome Title */}
-      <div className="min-w-0">
-        <h2 className="text-base sm:text-xl font-semibold text-[#1B4353] truncate">
+      <div className="min-w-0 flex-1 sm:flex-initial">
+        <h2 className="text-sm sm:text-xl font-semibold text-[#1B4353] truncate">
           Welcome {getUserName()} !
         </h2>
       </div>
@@ -224,7 +224,7 @@ const Topbar = memo(function Topbar({ onMobileMenuToggle, mobileMenuOpen }: Topb
                 className="fixed inset-0 z-10"
                 onClick={() => setNotifOpen(false)}
               />
-              <div className="absolute right-0 top-full mt-2 w-96 max-w-[calc(100vw-2rem)] bg-white border border-slate-200 rounded-xl shadow-modal animate-fade-in z-50">
+              <div className="fixed sm:absolute right-3 sm:right-0 top-16 sm:top-full mt-1 sm:mt-2 w-[calc(100vw-1.5rem)] sm:w-96 bg-white border border-slate-200 rounded-xl shadow-modal animate-fade-in z-50">
                 <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
                   <h3 className="text-sm font-semibold text-slate-800">{t('topbar.notifications')}</h3>
                   <div className="flex items-center gap-2">

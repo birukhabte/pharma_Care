@@ -104,10 +104,12 @@ const navItems: NavItem[] = [
 
 interface SidebarProps {
   collapsed: boolean;
+  mobileOpen?: boolean;
   onToggle: () => void;
 }
 
-const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
+const Sidebar = memo(function Sidebar({ collapsed, mobileOpen = false, onToggle }: SidebarProps) {
+  const isCollapsed = collapsed && !mobileOpen;
   const pathname = usePathname();
   const router = useRouter();
   const { t } = useTranslation();
@@ -190,24 +192,24 @@ const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
       className={`
         h-full bg-[#1B4353] text-white flex flex-col
         transition-all duration-300 ease-in-out
-        ${collapsed ? 'w-16' : 'w-60'}
+        ${isCollapsed ? 'w-16' : 'w-60'}
       `}
       style={{ boxSizing: 'border-box' }}
     >
       {/* Top User Profile Header (matching reference design) */}
       <div
         className={`flex flex-col items-center justify-center flex-shrink-0 border-b border-white/10 ${
-          collapsed ? 'py-4 px-2' : 'pt-6 pb-5 px-4'
+          isCollapsed ? 'py-4 px-2' : 'pt-6 pb-5 px-4'
         }`}
       >
         <div
           className={`rounded-full bg-[#D8E8F0] text-[#1B4353] font-bold flex items-center justify-center border-2 border-white/30 shadow-sm ${
-            collapsed ? 'w-9 h-9 text-xs' : 'w-14 h-14 text-lg'
+            isCollapsed ? 'w-9 h-9 text-xs' : 'w-14 h-14 text-lg'
           }`}
         >
           {mounted ? userInitials : 'U'}
         </div>
-        {!collapsed && mounted && (
+        {!isCollapsed && mounted && (
           <div className="mt-2.5 text-center min-w-0 w-full">
             <p className="text-sm font-semibold text-white truncate">{userName}</p>
             <p className="text-[11px] text-[#9FBAC6] truncate mt-0.5">
@@ -225,10 +227,10 @@ const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
             const label = t(item.label);
             return (
               <li key={item.id}>
-                <Link href={item.href} title={collapsed ? label : undefined}>
+                <Link href={item.href} title={isCollapsed ? label : undefined}>
                   <span
                     className={`flex items-center gap-3 text-sm transition-all duration-150 relative ${
-                      collapsed
+                      isCollapsed
                         ? `justify-center mx-2 py-2.5 rounded-xl ${
                             isActive
                               ? 'bg-[#E2EFF5] text-[#1B4353] font-semibold'
@@ -242,8 +244,8 @@ const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
                     <span className={isActive ? 'text-[#1B4353]' : 'text-[#B5CDD8]'}>
                       {item.icon}
                     </span>
-                    {!collapsed && <span className="flex-1 truncate">{label}</span>}
-                    {!collapsed && item.badge !== undefined && (
+                    {!isCollapsed && <span className="flex-1 truncate">{label}</span>}
+                    {!isCollapsed && item.badge !== undefined && (
                       <span
                         className={`ml-auto text-xs font-semibold px-1.5 py-0.5 rounded-full min-w-[20px] text-center ${
                           isActive
@@ -254,7 +256,7 @@ const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
                         {item.badge}
                       </span>
                     )}
-                    {collapsed && item.badge !== undefined && (
+                    {isCollapsed && item.badge !== undefined && (
                       <span className="absolute top-1 right-1 w-2 h-2 bg-sky-300 rounded-full" />
                     )}
                   </span>
@@ -265,22 +267,22 @@ const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
         </ul>
 
         {/* Analytics */}
-        {!collapsed && groupedItems.analytics.length > 0 && (
+        {!isCollapsed && groupedItems.analytics.length > 0 && (
           <p className="text-[10px] font-semibold text-[#88A8B6] uppercase tracking-wider px-5 mb-1.5">
             {t('nav.analytics')}
           </p>
         )}
-        {collapsed && <div className="my-2 mx-2 border-t border-white/10" />}
+        {isCollapsed && <div className="my-2 mx-2 border-t border-white/10" />}
         <ul className="space-y-1.5 mb-4">
           {groupedItems.analytics.map((item) => {
             const isActive = pathname === item.href;
             const label = t(item.label);
             return (
               <li key={item.id}>
-                <Link href={item.href} title={collapsed ? label : undefined}>
+                <Link href={item.href} title={isCollapsed ? label : undefined}>
                   <span
                     className={`flex items-center gap-3 text-sm transition-all duration-150 ${
-                      collapsed
+                      isCollapsed
                         ? `justify-center mx-2 py-2.5 rounded-xl ${
                             isActive
                               ? 'bg-[#E2EFF5] text-[#1B4353] font-semibold'
@@ -294,7 +296,7 @@ const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
                     <span className={isActive ? 'text-[#1B4353]' : 'text-[#B5CDD8]'}>
                       {item.icon}
                     </span>
-                    {!collapsed && <span className="flex-1 truncate">{label}</span>}
+                    {!isCollapsed && <span className="flex-1 truncate">{label}</span>}
                   </span>
                 </Link>
               </li>
@@ -303,22 +305,22 @@ const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
         </ul>
 
         {/* System */}
-        {!collapsed && groupedItems.system.length > 0 && (
+        {!isCollapsed && groupedItems.system.length > 0 && (
           <p className="text-[10px] font-semibold text-[#88A8B6] uppercase tracking-wider px-5 mb-1.5">
             {t('nav.system')}
           </p>
         )}
-        {collapsed && <div className="my-2 mx-2 border-t border-white/10" />}
+        {isCollapsed && <div className="my-2 mx-2 border-t border-white/10" />}
         <ul className="space-y-1.5">
           {groupedItems.system.map((item) => {
             const isActive = pathname === item.href;
             const label = t(item.label);
             return (
               <li key={item.id}>
-                <Link href={item.href} title={collapsed ? label : undefined}>
+                <Link href={item.href} title={isCollapsed ? label : undefined}>
                   <span
                     className={`flex items-center gap-3 text-sm transition-all duration-150 ${
-                      collapsed
+                      isCollapsed
                         ? `justify-center mx-2 py-2.5 rounded-xl ${
                             isActive
                               ? 'bg-[#E2EFF5] text-[#1B4353] font-semibold'
@@ -332,7 +334,7 @@ const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
                     <span className={isActive ? 'text-[#1B4353]' : 'text-[#B5CDD8]'}>
                       {item.icon}
                     </span>
-                    {!collapsed && <span className="flex-1 truncate">{label}</span>}
+                    {!isCollapsed && <span className="flex-1 truncate">{label}</span>}
                   </span>
                 </Link>
               </li>
@@ -349,22 +351,22 @@ const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
             onClick={handleLogout}
             title={t('topbar.signOut')}
             className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm text-[#DCE7EC] hover:text-white hover:bg-white/10 transition-colors ${
-              collapsed ? 'justify-center px-2' : ''
+              isCollapsed ? 'justify-center px-2' : ''
             }`}
           >
             <LogOut size={17} className="text-[#B5CDD8] flex-shrink-0" />
-            {!collapsed && <span className="font-medium">{t('topbar.signOut')}</span>}
+            {!isCollapsed && <span className="font-medium">{t('topbar.signOut')}</span>}
           </button>
         </div>
       )}
 
-      {/* Collapse Toggle */}
+      {/* Collapse Toggle (desktop only) */}
       <button
         onClick={onToggle}
-        className="absolute -right-3 top-20 w-6 h-6 bg-[#E2EFF5] border border-[#BFD5E0] rounded-full flex items-center justify-center shadow-sm hover:bg-white transition-all duration-150 z-10"
-        aria-label={collapsed ? t('topbar.expandSidebar') : t('topbar.collapseSidebar')}
+        className="hidden lg:flex absolute -right-3 top-20 w-6 h-6 bg-[#E2EFF5] border border-[#BFD5E0] rounded-full items-center justify-center shadow-sm hover:bg-white transition-all duration-150 z-10"
+        aria-label={isCollapsed ? t('topbar.expandSidebar') : t('topbar.collapseSidebar')}
       >
-        {collapsed ? (
+        {isCollapsed ? (
           <ChevronRight size={12} className="text-[#1B4353]" />
         ) : (
           <ChevronLeft size={12} className="text-[#1B4353]" />

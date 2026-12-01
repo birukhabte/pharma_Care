@@ -853,6 +853,7 @@ function CashierView({ headerExtra }: { headerExtra?: React.ReactNode }) {
   const [amountReceived, setAmountReceived] = useState('');
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [completingSale, setCompletingSale] = useState(false);
   const receiptRef = useRef<HTMLDivElement>(null);
 
   // Load orders on mount
@@ -937,13 +938,20 @@ function CashierView({ headerExtra }: { headerExtra?: React.ReactNode }) {
   };
 
   const handleCompleteSale = async () => {
+    if (!selectedOrder || completingSale) return;
+    if (selectedOrder.status !== 'pending') {
+      await loadOrders();
+      setShowPaymentModal(false);
+      setSelectedOrder(null);
+      return;
+    }
+
     if (paymentMethod === 'cash' && (!amountReceived || parseFloat(amountReceived) < (selectedOrder?.total || 0))) {
       toast.error(t('sales.messages.enterAmountReceived'));
       return;
     }
 
-    if (!selectedOrder) return;
-
+    setCompletingSale(true);
     try {
       // Complete the sale in database
       const { api } = await import('@/lib/api');
@@ -962,8 +970,18 @@ function CashierView({ headerExtra }: { headerExtra?: React.ReactNode }) {
       setSelectedOrder(null);
       setAmountReceived('');
     } catch (error: any) {
-      console.error('Failed to complete sale:', error);
-      toast.error(t('sales.messages.completeSaleFailed', { error: error.message || t('sales.messages.unknownError') }));
+      const msg = error?.message || '';
+      if (msg.toLowerCase().includes('not pending') || msg.toLowerCase().includes('already completed')) {
+        await loadOrders();
+        setShowPaymentModal(false);
+        setSelectedOrder(null);
+        toast.info('This order was already completed.');
+      } else {
+        console.error('Failed to complete sale:', error);
+        toast.error(t('sales.messages.completeSaleFailed', { error: msg || t('sales.messages.unknownError') }));
+      }
+    } finally {
+      setCompletingSale(false);
     }
   };
 
@@ -1368,11 +1386,11 @@ function CashierView({ headerExtra }: { headerExtra?: React.ReactNode }) {
               {selectedOrder.status === 'pending' && (
                 <button
                   onClick={handleCompleteSale}
-                  disabled={paymentMethod === 'cash' && (!amountReceived || parseFloat(amountReceived) < selectedOrder.total)}
+                  disabled={completingSale || (paymentMethod === 'cash' && (!amountReceived || parseFloat(amountReceived) < selectedOrder.total))}
                   className="flex-1 px-4 py-3 bg-green-600 text-white font-semibold rounded-xl hover:bg-green-700 disabled:bg-slate-300 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
                 >
                   <CheckCircle size={16} />
-                  {t('sales.modal.completeSale')}
+                  {completingSale ? 'Processing...' : t('sales.modal.completeSale')}
                 </button>
               )}
             </div>

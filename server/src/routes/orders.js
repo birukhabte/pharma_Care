@@ -49,13 +49,16 @@ router.get('/analytics', authenticate, checkPermission('reports', 'read'), async
     
     const { startDate, endDate, groupBy = 'day' } = req.query;
     
-    // Default to last 7 days if no dates provided
-    const end = endDate ? new Date(endDate) : new Date();
-    const start = startDate ? new Date(startDate) : new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-    
-    // Set end date to end of day
-    end.setHours(23, 59, 59, 999);
-    start.setHours(0, 0, 0, 0);
+    // Default to last 7 days if no dates provided (UTC day boundaries to match YYYY-MM-DD keys)
+    const start = startDate
+      ? new Date(`${String(startDate).split('T')[0]}T00:00:00.000Z`)
+      : new Date(Date.now() - 6 * 24 * 60 * 60 * 1000);
+    if (!startDate) start.setUTCHours(0, 0, 0, 0);
+
+    const end = endDate
+      ? new Date(`${String(endDate).split('T')[0]}T23:59:59.999Z`)
+      : new Date();
+    if (!endDate) end.setUTCHours(23, 59, 59, 999);
     
     console.log('📊 Sales analytics query:', { start, end, groupBy });
     
@@ -122,7 +125,7 @@ router.get('/analytics', authenticate, checkPermission('reports', 'read'), async
         transactions: 0,
         items: 0
       });
-      currentDate.setDate(currentDate.getDate() + 1);
+      currentDate.setUTCDate(currentDate.getUTCDate() + 1);
     }
     
     // Calculate totals

@@ -69,7 +69,7 @@ export default function SalesTrendChart() {
 
       const salesData = response?.salesData || [];
       const formatted: TrendPoint[] = salesData.map((d: { date: string; revenue: number; transactions?: number }) => {
-        const dt = new Date(d.date);
+        const dt = new Date(`${d.date.split('T')[0]}T12:00:00`);
         const label = dt.toLocaleDateString(locale === 'am' ? 'am-ET' : 'en-US', {
           month: 'short',
           day: 'numeric',

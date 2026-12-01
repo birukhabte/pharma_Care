@@ -1,6 +1,5 @@
-import React from 'react';
-import AuthForm from './components/AuthForm';
+import { redirect } from 'next/navigation';
 
-export default function SignUpLoginPage() {
-  return <AuthForm />;
+export default function LegacySignUpLoginRedirect() {
+  redirect('/login');
 }

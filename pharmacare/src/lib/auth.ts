@@ -17,5 +17,5 @@ export function logout() {
   if (typeof window === 'undefined') return;
   localStorage.removeItem('auth_token');
   localStorage.removeItem('user');
-  window.location.href = '/sign-up-login-screen';
+  window.location.href = '/login';
 }

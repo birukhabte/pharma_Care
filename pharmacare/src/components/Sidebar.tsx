@@ -161,7 +161,7 @@ const Sidebar = memo(function Sidebar({ collapsed, onToggle }: SidebarProps) {
 
   const handleLogout = () => {
     api.logout();
-    router.push('/sign-up-login-screen');
+    router.push('/login');
   };
 
   // Filter nav items based on user role

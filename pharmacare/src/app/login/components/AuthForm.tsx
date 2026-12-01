@@ -127,12 +127,11 @@ export default function AuthForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [demoOpen, setDemoOpen] = useState(false);
+  const [demoOpen, setDemoOpen] = useState(true);
   const router = useRouter();
   const { t } = useTranslation();
 
-  const showDemoAccounts =
-    process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
+  const showDemoAccounts = true;
 
   const loginForm = useForm<LoginFormData>({
     defaultValues: { email: '', password: '' },

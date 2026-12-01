@@ -18,7 +18,7 @@ const ROUTE_GUARDS: Array<{ prefix: string; resource: Resource; roles?: string[]
   { prefix: '/customers', resource: 'customers' },
 ];
 
-const PUBLIC_PATHS = ['/', '/sign-up-login-screen'];
+const PUBLIC_PATHS = ['/', '/login', '/sign-up-login-screen'];
 
 export default function PersistentShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -55,7 +55,7 @@ export default function PersistentShell({ children }: { children: React.ReactNod
   useEffect(() => {
     if (!mounted || isPublicRoute) return;
     if (!role) {
-      router.replace('/sign-up-login-screen');
+      router.replace('/login');
       return;
     }
     if (!isAllowed) {

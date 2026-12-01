@@ -150,7 +150,7 @@ const Topbar = memo(function Topbar({ onMobileMenuToggle, mobileMenuOpen }: Topb
 
   const handleLogout = () => {
     api.logout();
-    router.push('/sign-up-login-screen');
+    router.push('/login');
   };
 
   const getUserInitials = () => {

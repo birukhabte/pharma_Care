@@ -227,7 +227,7 @@ export default function RecentSalesTable() {
         </table>
       </div>
 
-      <div className="px-5 py-3 border-t border-slate-100 flex items-center justify-between bg-slate-50/50">
+      <div className="px-5 py-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/50">
         <p className="text-xs text-slate-500">
           {t('dashboard.recentSales.showingCount', { count: sales.length })}
         </p>

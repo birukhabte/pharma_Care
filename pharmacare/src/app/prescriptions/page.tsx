@@ -223,7 +223,7 @@ export default function PrescriptionPage() {
 
   return (
     <AppLayout>
-      <div className="p-6 space-y-6">
+      <div className="p-1 sm:p-4 lg:p-6 space-y-6">
         {/* Header */}
         <div className="flex items-start justify-between flex-wrap gap-4">
           <div>
@@ -245,7 +245,7 @@ export default function PrescriptionPage() {
         <div className="bg-white rounded-xl border border-slate-200 shadow-card p-4">
           <div className="flex flex-wrap items-center gap-3">
             {/* Search */}
-            <div className="relative flex-1 min-w-[250px] max-w-md">
+            <div className="relative flex-1 w-full sm:min-w-[240px] sm:max-w-md">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"

@@ -38,7 +38,7 @@ function CaduceusIllustration() {
   return (
     <svg
       viewBox="0 0 180 180"
-      className="w-36 h-36 sm:w-44 sm:h-44 mx-auto drop-shadow-sm"
+      className="w-24 h-24 sm:w-36 sm:h-36 md:w-44 md:h-44 mx-auto drop-shadow-sm"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
@@ -172,9 +172,9 @@ export default function AuthForm() {
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-[#F2F2F2]">
       {/* Left Dark Charcoal Branding Panel */}
-      <div className="w-full md:w-[34%] lg:w-[32%] bg-[#3D3D3D] text-white flex flex-col items-center justify-center px-8 py-12 select-none">
+      <div className="w-full md:w-[34%] lg:w-[32%] bg-[#3D3D3D] text-white flex flex-col items-center justify-center px-6 py-7 sm:px-8 sm:py-10 md:py-12 select-none">
         <CaduceusIllustration />
-        <h1 className="mt-6 text-center text-3xl sm:text-4xl font-normal italic tracking-wide leading-snug text-white">
+        <h1 className="mt-4 sm:mt-6 text-center text-2xl sm:text-3xl lg:text-4xl font-normal italic tracking-wide leading-snug text-white">
           {t('auth.brandTitleLine1')}
           <br />
           {t('auth.brandTitleLine2')}
@@ -184,7 +184,7 @@ export default function AuthForm() {
       </div>
 
       {/* Right Light Form Panel */}
-      <div className="flex-1 flex items-center justify-center px-6 py-10 sm:px-12 bg-[#F2F2F2] relative">
+      <div className="flex-1 flex items-center justify-center px-4 pt-14 pb-8 sm:px-12 sm:py-10 bg-[#F2F2F2] relative">
         <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
           <LanguageSwitcher variant="light" />
         </div>

@@ -67,7 +67,7 @@ export default function ExpiryAlertList() {
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-slate-800 truncate">{alert?.medicineName}</p>
                     <p className="text-xs text-slate-400 mt-0.5">{alert?.category || t('dashboard.expiryAlerts.generalCategory')}</p>
-                    <div className="flex items-center gap-3 mt-1.5">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5">
                       <div className="flex items-center gap-1 text-xs">
                         <AlertTriangle size={11} className={
                           severity === 'critical' ? 'text-red-500' : 'text-amber-500'

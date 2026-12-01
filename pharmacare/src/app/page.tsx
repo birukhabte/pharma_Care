@@ -1,5 +1,6 @@
-import { redirect } from 'next/navigation';
+import React from 'react';
+import PublicWebsite from '@/components/public/PublicWebsite';
 
 export default function RootPage() {
-  redirect('/login');
+  return <PublicWebsite />;
 }

@@ -63,6 +63,8 @@ export default function InventoryPage() {
   const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [savingCategory, setSavingCategory] = useState(false);
+  const [modalCategories, setModalCategories] = useState<Array<{ _id: string; name: string; type: ItemType }>>([]);
+  const [loadingModalCategories, setLoadingModalCategories] = useState(false);
   const [categoryForm, setCategoryForm] = useState<{ name: string; type: ItemType; description: string }>({
     name: '',
     type: 'medicine',
@@ -337,6 +339,23 @@ export default function InventoryPage() {
     setCategoryForm({ name: '', type: activeTab, description: '' });
     setShowCategoryModal(true);
   };
+
+  useEffect(() => {
+    if (!showCategoryModal) return;
+    let active = true;
+    setLoadingModalCategories(true);
+    api.getCategories(categoryForm.type)
+      .then((res) => {
+        if (active) setModalCategories(res.categories || []);
+      })
+      .catch(() => {
+        if (active) setModalCategories([]);
+      })
+      .finally(() => {
+        if (active) setLoadingModalCategories(false);
+      });
+    return () => { active = false; };
+  }, [showCategoryModal, categoryForm.type]);
 
   const handleCreateCategory = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1034,6 +1053,31 @@ export default function InventoryPage() {
                   placeholder="Optional description"
                   className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1B4353]/25 focus:border-[#1B4353] text-sm"
                 />
+              </div>
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-medium text-slate-600">
+                    Available {categoryForm.type === 'medicine' ? 'Medicine' : 'Other Product'} Categories ({modalCategories.length})
+                  </span>
+                </div>
+                <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg max-h-32 overflow-y-auto">
+                  {loadingModalCategories ? (
+                    <p className="text-xs text-slate-400">Loading categories...</p>
+                  ) : modalCategories.length === 0 ? (
+                    <p className="text-xs text-slate-400">No categories found in database.</p>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {modalCategories.map((cat) => (
+                        <span
+                          key={cat._id}
+                          className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-white border border-slate-200 text-slate-700"
+                        >
+                          {cat.name}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
                 <button

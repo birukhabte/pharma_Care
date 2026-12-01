@@ -89,6 +89,7 @@ export default function SalesPage() {
   const { t } = useTranslation();
   const [userRole, setUserRole] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
+  const [adminViewMode, setAdminViewMode] = useState<'pos' | 'cashier'>('pos');
 
   useEffect(() => {
     setMounted(true);
@@ -105,17 +106,48 @@ export default function SalesPage() {
     return <CashierView />;
   }
 
+  const adminModeSwitcher = userRole === 'admin' ? (
+    <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+      <button
+        type="button"
+        onClick={() => setAdminViewMode('pos')}
+        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+          adminViewMode === 'pos'
+            ? 'bg-white text-[#1B4353] shadow-xs'
+            : 'text-slate-600 hover:text-slate-900'
+        }`}
+      >
+        Create Order
+      </button>
+      <button
+        type="button"
+        onClick={() => setAdminViewMode('cashier')}
+        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+          adminViewMode === 'cashier'
+            ? 'bg-white text-[#1B4353] shadow-xs'
+            : 'text-slate-600 hover:text-slate-900'
+        }`}
+      >
+        Complete Payments
+      </button>
+    </div>
+  ) : null;
+
+  if (userRole === 'admin' && adminViewMode === 'cashier') {
+    return <CashierView headerExtra={adminModeSwitcher} />;
+  }
+
   // Pharmacists and admins see order creation view
-  return <PharmacistView />;
+  return <PharmacistView headerExtra={adminModeSwitcher} />;
 }
 
 // Pharmacist View - Create Orders
-function PharmacistView() {
+function PharmacistView({ headerExtra }: { headerExtra?: React.ReactNode }) {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState<CartItem[]>([]);
   const [discount, setDiscount] = useState(0);
-  const [customerName, setCustomerName] = useState('');
+  const [customerName, setCustomerName] = useState('Walk-in Customer');
   const [customerPhone, setCustomerPhone] = useState('');
   const [medicines, setMedicines] = useState<Medicine[]>([]);
   const [loading, setLoading] = useState(true);
@@ -260,7 +292,7 @@ function PharmacistView() {
 
       toast.success(t('sales.messages.orderSaved'));
       setCart([]);
-      setCustomerName('');
+      setCustomerName('Walk-in Customer');
       setCustomerPhone('');
       setDiscount(0);
     } catch (error: any) {
@@ -289,9 +321,12 @@ function PharmacistView() {
               </p>
             </div>
           </div>
-          <div className="inline-flex items-center gap-2 text-xs text-[#0066CC] bg-blue-50 border border-blue-200/80 px-3.5 py-1.5 rounded-full font-semibold self-start sm:self-auto flex-shrink-0">
-            <Package size={14} />
-            {t('sales.orderPreparation')}
+          <div className="flex items-center gap-3 flex-wrap self-start sm:self-auto flex-shrink-0">
+            {headerExtra}
+            <div className="inline-flex items-center gap-2 text-xs text-[#0066CC] bg-blue-50 border border-blue-200/80 px-3.5 py-1.5 rounded-full font-semibold">
+              <Package size={14} />
+              {t('sales.orderPreparation')}
+            </div>
           </div>
         </div>
 
@@ -620,7 +655,7 @@ function PharmacistView() {
 }
 
 // Cashier View - Complete Orders
-function CashierView() {
+function CashierView({ headerExtra }: { headerExtra?: React.ReactNode }) {
   const { t } = useTranslation();
   const [allOrders, setAllOrders] = useState<PendingOrder[]>([]);
   const [statusFilter, setStatusFilter] = useState<'pending' | 'completed' | 'all'>('pending');
@@ -793,7 +828,8 @@ function CashierView() {
             <h1 className="text-2xl font-bold text-slate-800">{t('sales.cashier.title')}</h1>
             <p className="text-sm text-slate-500 mt-0.5">{t('sales.cashier.subtitle')}</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            {headerExtra}
             <div className="flex items-center gap-2 text-xs text-amber-600 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-full font-medium">
               <Clock size={13} />
               {t('sales.cashier.pendingBadge', { count: pendingCount })}

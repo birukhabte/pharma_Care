@@ -2,7 +2,15 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/a
 
 class ApiClient {
   private getAuthHeader(): Record<string, string> {
-    const token = localStorage.getItem('auth_token');
+    if (typeof window === 'undefined') return {};
+    let token = localStorage.getItem('auth_token');
+    if (!token && typeof document !== 'undefined') {
+      const match = document.cookie.match(/(?:^|;\s*)auth_token=([^;]+)/);
+      if (match?.[1]) {
+        token = decodeURIComponent(match[1]);
+        localStorage.setItem('auth_token', token);
+      }
+    }
     return token ? { Authorization: `Bearer ${token}` } : {};
   }
 
@@ -26,6 +34,19 @@ class ApiClient {
 
       if (!response.ok) {
         const error = await response.json().catch(() => ({ error: 'Request failed' }));
+        if (
+          response.status === 401 &&
+          typeof window !== 'undefined' &&
+          !endpoint.startsWith('/auth/login') &&
+          !endpoint.startsWith('/auth/register')
+        ) {
+          localStorage.removeItem('auth_token');
+          localStorage.removeItem('user_data');
+          document.cookie = 'auth_token=; path=/; max-age=0';
+          if (window.location.pathname !== '/login') {
+            window.location.href = '/login';
+          }
+        }
         throw new Error(error.error || error.message || `HTTP ${response.status}`);
       }
 

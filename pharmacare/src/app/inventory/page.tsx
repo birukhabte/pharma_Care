@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import AppLayout from '@/components/AppLayout';
 import TablePagination from '@/components/ui/TablePagination';
+import BulkUploadPanel, { downloadInventoryTemplate } from './components/BulkUploadPanel';
 import { api } from '@/lib/api';
 import { useTranslation } from '@/i18n';
 import { toast } from 'sonner';
@@ -19,6 +20,8 @@ import {
   ShoppingBag,
   Plus,
   Pencil,
+  Upload,
+  Download,
   X,
 } from 'lucide-react';
 
@@ -60,6 +63,7 @@ export default function InventoryPage() {
   const [sortKey, setSortKey] = useState<SortKey>('name');
   const [sortAsc, setSortAsc] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [addModalMode, setAddModalMode] = useState<'single' | 'bulk'>('single');
   const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [savingCategory, setSavingCategory] = useState(false);
@@ -229,11 +233,19 @@ export default function InventoryPage() {
   const openAddModal = () => {
     setEditingItem(null);
     resetForm();
+    setAddModalMode('single');
+    setShowAddModal(true);
+  };
+
+  const openBulkUploadModal = () => {
+    setEditingItem(null);
+    setAddModalMode('bulk');
     setShowAddModal(true);
   };
 
   const openEditModal = (item: InventoryItem) => {
     setEditingItem(item);
+    setAddModalMode('single');
     setFormData({
       name: item.name || '',
       category: item.category || '',
@@ -257,7 +269,8 @@ export default function InventoryPage() {
     try {
       const price = parseFloat(formData.price) || 0;
       const stockQty = parseInt(formData.currentStock) || 0;
-      const reorderLevel = parseInt(formData.minStock) || 0;
+      const reorderLevel = editingItem?.minStock ?? 10;
+      const maxStock = editingItem?.maxStock ?? 1000;
 
       if (editingItem) {
         if (editingItem.type === 'medicine') {
@@ -281,7 +294,7 @@ export default function InventoryPage() {
             sku: formData.sku,
             currentStock: stockQty,
             minStock: reorderLevel,
-            maxStock: parseInt(formData.maxStock) || 1000,
+            maxStock,
             unit: formData.unit,
             location: formData.location,
             unitPrice: price,
@@ -315,7 +328,7 @@ export default function InventoryPage() {
           sku: formData.sku,
           currentStock: stockQty,
           minStock: reorderLevel,
-          maxStock: parseInt(formData.maxStock) || 1000,
+          maxStock,
           unit: formData.unit,
           location: formData.location,
           unitPrice: price,
@@ -454,6 +467,23 @@ export default function InventoryPage() {
             >
               <Plus size={15} />
               {t('inventory.addItem')}
+            </button>
+            <button
+              type="button"
+              onClick={openBulkUploadModal}
+              disabled={loading}
+              className="flex items-center gap-2 px-4 py-2 bg-white border border-[#BFD5E0] text-[#1B4353] text-sm font-medium rounded-lg hover:bg-[#E2EFF5]/60 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Upload size={15} />
+              Bulk Upload
+            </button>
+            <button
+              type="button"
+              onClick={() => downloadInventoryTemplate(activeTab)}
+              className="flex items-center gap-2 px-4 py-2 bg-white border border-[#BFD5E0] text-[#1B4353] text-sm font-medium rounded-lg hover:bg-[#E2EFF5]/60 transition-colors"
+            >
+              <Download size={15} />
+              Template
             </button>
             <button
               type="button"
@@ -788,7 +818,48 @@ export default function InventoryPage() {
               </button>
             </div>
 
+            {!editingItem && (
+              <div className="px-6 pt-4 pb-0 flex gap-2 border-b border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setAddModalMode('single')}
+                  className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+                    addModalMode === 'single'
+                      ? 'border-[#0066CC] text-[#0066CC]'
+                      : 'border-transparent text-slate-500 hover:text-slate-700'
+                  }`}
+                >
+                  Single Item
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAddModalMode('bulk')}
+                  className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+                    addModalMode === 'bulk'
+                      ? 'border-[#0066CC] text-[#0066CC]'
+                      : 'border-transparent text-slate-500 hover:text-slate-700'
+                  }`}
+                >
+                  <Upload size={14} />
+                  Bulk Upload (CSV)
+                </button>
+              </div>
+            )}
+
             {/* Modal Body */}
+            {!editingItem && addModalMode === 'bulk' ? (
+              <BulkUploadPanel
+                itemType={activeTab}
+                onSuccess={async () => {
+                  if (activeTab === 'medicine') await loadMedicines();
+                  else await loadProducts();
+                }}
+                onCancel={() => {
+                  setShowAddModal(false);
+                  setEditingItem(null);
+                }}
+              />
+            ) : (
             <form onSubmit={handleSaveItem} className="p-6 space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Product Name */}
@@ -852,38 +923,6 @@ export default function InventoryPage() {
                     min="0"
                     value={formData.currentStock}
                     onChange={(e) => setFormData({ ...formData, currentStock: e.target.value })}
-                    placeholder="0"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
-                  />
-                </div>
-
-                {/* Min Stock */}
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                    {t('inventory.modal.minStock')} <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    min="0"
-                    value={formData.minStock}
-                    onChange={(e) => setFormData({ ...formData, minStock: e.target.value })}
-                    placeholder="0"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
-                  />
-                </div>
-
-                {/* Max Stock */}
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                    {t('inventory.modal.maxStock')} <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    min="0"
-                    value={formData.maxStock}
-                    onChange={(e) => setFormData({ ...formData, maxStock: e.target.value })}
                     placeholder="0"
                     className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
                   />
@@ -994,6 +1033,7 @@ export default function InventoryPage() {
                 </button>
               </div>
             </form>
+            )}
           </div>
         </div>
       )}

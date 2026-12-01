@@ -427,7 +427,7 @@ export default function CustomerPage() {
             />
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <select
               value={statusFilter}
               onChange={(e) => {
@@ -464,7 +464,7 @@ export default function CustomerPage() {
           ) : (
             <>
               <div className="overflow-x-auto flex-1">
-                <table className="w-full">
+                <table className="w-full min-w-[780px]">
                   <thead className="bg-slate-50 border-b border-slate-200 sticky top-0">
                     <tr>
                       <th
@@ -698,7 +698,7 @@ export default function CustomerPage() {
               {modalMode === 'view' && selectedCustomer ? (
                 <div className="space-y-6">
                   {/* Customer Info */}
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="text-xs font-medium text-slate-500 uppercase">{t('customers.modal.fullName')}</label>
                       <p className="text-sm font-semibold text-slate-800 mt-1">{selectedCustomer.name}</p>
@@ -736,7 +736,7 @@ export default function CustomerPage() {
                         {selectedCustomer.phone}
                       </p>
                     </div>
-                    <div className="col-span-2">
+                    <div className="sm:col-span-2">
                       <label className="text-xs font-medium text-slate-500 uppercase">{t('customers.modal.address')}</label>
                       <p className="text-sm text-slate-700 mt-1 flex items-start gap-1">
                         <MapPin size={12} className="text-slate-400 mt-0.5" />
@@ -758,7 +758,7 @@ export default function CustomerPage() {
                   </div>
 
                   {/* Purchase Stats */}
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
                       <p className="text-xs font-medium text-blue-600 uppercase mb-1">{t('customers.modal.totalPurchases')}</p>
                       <p className="text-xl font-bold text-blue-700">{selectedCustomer.totalPurchases || 0}</p>
@@ -785,8 +785,8 @@ export default function CustomerPage() {
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="col-span-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="sm:col-span-2">
                       <label className="block text-xs font-medium text-slate-700 mb-1.5">
                         {t('customers.modal.fullName')} <span className="text-red-500">*</span>
                       </label>

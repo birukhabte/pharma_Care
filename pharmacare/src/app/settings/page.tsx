@@ -269,7 +269,7 @@ export default function SettingsPage() {
         </div>
 
         {/* Content */}
-        <div className="flex-1 bg-white border border-slate-200 rounded-xl p-6 overflow-y-auto">
+        <div className="flex-1 bg-white border border-slate-200 rounded-xl p-4 sm:p-6 overflow-y-auto">
           {/* Pharmacy Info Tab */}
           {activeTab === 'pharmacy' && (
             <div className="space-y-6">

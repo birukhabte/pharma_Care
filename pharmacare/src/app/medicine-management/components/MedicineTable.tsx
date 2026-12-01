@@ -595,7 +595,7 @@ export default function MedicineTable() {
       <div className="bg-white rounded-xl border border-slate-200 shadow-card p-4">
         <div className="flex flex-wrap items-center gap-3">
           {/* Search */}
-          <div className="relative flex-1 min-w-[200px] max-w-xs">
+          <div className="relative flex-1 w-full sm:w-auto sm:min-w-[200px] sm:max-w-xs">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-white" />
             <input
               type="text"

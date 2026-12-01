@@ -481,7 +481,7 @@ function PharmacistView({ headerExtra, isAdmin = false }: { headerExtra?: React.
                 </div>
               ) : (
                 <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
-                  <table className="w-full text-left border-collapse">
+                  <table className="w-full min-w-[540px] text-left border-collapse">
                     <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200">
                       <tr>
                         <th className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
@@ -738,7 +738,7 @@ function PharmacistView({ headerExtra, isAdmin = false }: { headerExtra?: React.
 
       {isAdmin && showPaymentModal && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6">
+          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6">
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h2 className="text-lg font-bold text-slate-900">{t('sales.modal.title')}</h2>
@@ -778,14 +778,14 @@ function PharmacistView({ headerExtra, isAdmin = false }: { headerExtra?: React.
                     key={method.id}
                     type="button"
                     onClick={() => setPaymentMethod(method.id)}
-                    className={`p-3 rounded-xl border-2 text-center transition-all flex flex-col items-center justify-center gap-1 ${
+                    className={`p-2 sm:p-3 rounded-xl border-2 text-center transition-all flex flex-col items-center justify-center gap-1 ${
                       paymentMethod === method.id
                         ? 'border-[#0066CC] bg-blue-50 text-[#0066CC]'
                         : 'border-slate-200 hover:border-slate-300 text-slate-600'
                     }`}
                   >
                     {method.icon}
-                    <span className="text-xs font-medium">{method.label}</span>
+                    <span className="text-[11px] sm:text-xs font-medium">{method.label}</span>
                   </button>
                 ))}
               </div>
@@ -1015,7 +1015,7 @@ function CashierView({ headerExtra }: { headerExtra?: React.ReactNode }) {
 
   return (
     <AppLayout>
-      <div className="p-6">
+      <div className="p-1 sm:p-4 lg:p-6">
         <div className="flex items-center justify-between mb-6 flex-wrap gap-4">
           <div>
             <h1 className="text-2xl font-bold text-slate-800">{t('sales.cashier.title')}</h1>
@@ -1231,8 +1231,8 @@ function CashierView({ headerExtra }: { headerExtra?: React.ReactNode }) {
               </button>
             </div>
 
-            <div className="p-6">
-              <div ref={receiptRef} className="bg-white border-2 border-slate-200 rounded-xl p-6 font-mono text-sm mb-4">
+            <div className="p-4 sm:p-6">
+              <div ref={receiptRef} className="bg-white border-2 border-slate-200 rounded-xl p-3 sm:p-6 font-mono text-sm mb-4">
                 <div className="text-center border-b-2 border-dashed border-slate-300 pb-4 mb-4">
                   <h3 className="text-lg font-bold">{t('sales.modal.pharmacyTitle')}</h3>
                   <p className="text-xs text-slate-600 mt-1">{t('sales.modal.pharmacyAddress')}</p>
@@ -1260,8 +1260,8 @@ function CashierView({ headerExtra }: { headerExtra?: React.ReactNode }) {
                   </div>
                 </div>
 
-                <div className="border-t-2 border-dashed border-slate-300 pt-3 mb-3">
-                  <table className="w-full text-xs">
+                <div className="border-t-2 border-dashed border-slate-300 pt-3 mb-3 overflow-x-auto">
+                  <table className="w-full min-w-[320px] text-xs">
                     <thead>
                       <tr className="border-b border-slate-200">
                         <th className="text-left pb-2">{t('sales.modal.itemCol')}</th>

@@ -466,7 +466,7 @@ export default function PrescriptionPage() {
                           <h4 className="font-semibold text-slate-800">{med.name}</h4>
                           <span className="text-sm font-mono text-teal-600">{t('prescriptions.modal.qty', { qty: med.quantity })}</span>
                         </div>
-                        <div className="grid grid-cols-2 gap-2 text-sm">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
                           <div>
                             <span className="text-slate-500">{t('prescriptions.modal.dosage')}</span>
                             <span className="ml-2 text-slate-700">{med.dosage}</span>
@@ -475,7 +475,7 @@ export default function PrescriptionPage() {
                             <span className="text-slate-500">{t('prescriptions.modal.frequency')}</span>
                             <span className="ml-2 text-slate-700">{med.frequency}</span>
                           </div>
-                          <div className="col-span-2">
+                          <div className="sm:col-span-2">
                             <span className="text-slate-500">{t('prescriptions.modal.duration')}</span>
                             <span className="ml-2 text-slate-700">{med.duration}</span>
                           </div>

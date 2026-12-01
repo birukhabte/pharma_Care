@@ -159,7 +159,7 @@ export default function NotificationsPage() {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
           <LanguageSwitcher variant="light" />
           {stats.unreadCount > 0 && (
             <button
@@ -247,11 +247,11 @@ export default function NotificationsPage() {
                   </div>
                   
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-start justify-between gap-3 mb-2">
+                    <div className="flex items-start justify-between gap-3 mb-2 flex-wrap">
                       <h3 className="text-sm font-semibold text-slate-800">
                         {notification.title}
                       </h3>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className={`text-xs px-2 py-1 rounded-full font-medium border ${getPriorityBadge(notification.priority)}`}>
                           {t(`notifications.priorities.${notification.priority}`).toUpperCase()}
                         </span>
@@ -278,7 +278,7 @@ export default function NotificationsPage() {
                       {notification.message}
                     </p>
                     
-                    <div className="flex items-center gap-3 text-xs text-slate-500">
+                    <div className="flex items-center gap-3 text-xs text-slate-500 flex-wrap">
                       <span className={`px-2 py-0.5 rounded-full ${getCategoryBadge(notification.category)}`}>
                         {t(`notifications.categories.${notification.category}`)}
                       </span>

@@ -230,7 +230,7 @@ export default function ReportsPage() {
 
   return (
     <AppLayout>
-      <div className="p-6 space-y-6">
+      <div className="p-1 sm:p-4 lg:p-6 space-y-6">
         {/* Header */}
         <div className="flex items-start justify-between flex-wrap gap-4">
           <div>
@@ -376,7 +376,7 @@ export default function ReportsPage() {
             {/* Custom Date Range Picker */}
             {showCustomDatePicker && (
               <div className="flex flex-wrap items-end gap-3 p-4 bg-slate-50 rounded-lg border border-slate-200">
-                <div className="flex-1 min-w-[200px]">
+                <div className="flex-1 w-full sm:min-w-[200px]">
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     {t('reports.startDate')}
                   </label>
@@ -388,7 +388,7 @@ export default function ReportsPage() {
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
-                <div className="flex-1 min-w-[200px]">
+                <div className="flex-1 w-full sm:min-w-[200px]">
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     {t('reports.endDate')}
                   </label>

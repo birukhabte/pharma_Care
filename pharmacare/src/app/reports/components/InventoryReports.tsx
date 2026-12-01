@@ -223,7 +223,7 @@ export default function InventoryReports() {
   return (
     <div className="space-y-6">
       {/* Inventory Overview Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
         <div className="bg-white rounded-xl border border-slate-200 p-4">
           <div className="flex items-center gap-3 mb-2">
             <Package size={20} className="text-slate-600" />
@@ -319,7 +319,7 @@ export default function InventoryReports() {
           </div>
           
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="w-full min-w-[540px]">
               <thead className="bg-slate-50 border-b border-slate-100">
                 <tr>
                   <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">{t('reports.inventory.medicine')}</th>

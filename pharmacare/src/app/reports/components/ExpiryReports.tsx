@@ -318,7 +318,7 @@ export default function ExpiryReports() {
         </div>
         
         <div className="overflow-x-auto">
-          <table className="w-full">
+          <table className="w-full min-w-[640px]">
             <thead className="bg-slate-50 border-b border-slate-100">
               <tr>
                 <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase">{t('reports.expiry.medicine')}</th>

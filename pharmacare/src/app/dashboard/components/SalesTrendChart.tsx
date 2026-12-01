@@ -45,21 +45,20 @@ function CustomTooltip({ active, payload, label }: CustomTooltipProps) {
 
 export default function SalesTrendChart() {
   const [range, setRange] = useState<'7d' | '30d'>('7d');
-  const [data, setData] = useState<TrendPoint[]>([]);
+  const [monthlyPoints, setMonthlyPoints] = useState<TrendPoint[]>([]);
   const [loading, setLoading] = useState(true);
   const { t, locale } = useTranslation();
 
   useEffect(() => {
     loadSalesTrend();
-  }, [range, locale]);
+  }, [locale]);
 
   const loadSalesTrend = async () => {
     setLoading(true);
     try {
-      const days = range === '7d' ? 7 : 30;
       const endDate = new Date();
       const startDate = new Date();
-      startDate.setDate(endDate.getDate() - (days - 1));
+      startDate.setDate(endDate.getDate() - 29);
 
       const response = await api.getSalesAnalytics({
         startDate: startDate.toISOString().split('T')[0],
@@ -80,20 +79,27 @@ export default function SalesTrendChart() {
           transactions: d.transactions || 0,
         };
       });
-      setData(formatted);
+      setMonthlyPoints(formatted);
     } catch {
       try {
         const fallback = await api.getSalesTrend();
         const trendData = fallback.trend || fallback || [];
-        setData(trendData);
+        setMonthlyPoints(trendData);
       } catch (err) {
         console.error('Failed to load revenue trend:', err);
-        setData([]);
+        setMonthlyPoints([]);
       }
     } finally {
       setLoading(false);
     }
   };
+
+  const weeklyPoints = monthlyPoints.slice(-7);
+  const data = range === '7d' ? weeklyPoints : monthlyPoints;
+  const weeklyTotal = weeklyPoints.reduce((sum, p) => sum + p.revenue, 0);
+  const weeklyTxns = weeklyPoints.reduce((sum, p) => sum + (p.transactions || 0), 0);
+  const monthlyTotal = monthlyPoints.reduce((sum, p) => sum + p.revenue, 0);
+  const monthlyTxns = monthlyPoints.reduce((sum, p) => sum + (p.transactions || 0), 0);
 
   return (
     <div className="bg-white rounded-2xl border border-[#D4E3EB] p-5 shadow-xs h-full flex flex-col">
@@ -123,6 +129,44 @@ export default function SalesTrendChart() {
             </button>
           ))}
         </div>
+      </div>
+
+      {/* Weekly & Monthly Summary Cards */}
+      <div className="grid grid-cols-2 gap-3 mb-4">
+        <button
+          type="button"
+          onClick={() => setRange('7d')}
+          className={`text-left rounded-xl border px-3.5 py-2.5 transition-all cursor-pointer ${
+            range === '7d'
+              ? 'border-[#1B4353]/40 bg-[#F2F8FA]'
+              : 'border-slate-200 bg-slate-50/60 hover:bg-slate-50'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-slate-500">{t('dashboard.salesTrend.weekly')} (7d)</span>
+            <span className="text-[11px] text-slate-400 tabular-nums">{weeklyTxns} orders</span>
+          </div>
+          <p className="text-sm font-bold text-[#1B4353] mt-0.5 tabular-nums">
+            {t('common.currency')} {weeklyTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </p>
+        </button>
+        <button
+          type="button"
+          onClick={() => setRange('30d')}
+          className={`text-left rounded-xl border px-3.5 py-2.5 transition-all cursor-pointer ${
+            range === '30d'
+              ? 'border-[#1B4353]/40 bg-[#F2F8FA]'
+              : 'border-slate-200 bg-slate-50/60 hover:bg-slate-50'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-slate-500">{t('dashboard.salesTrend.monthly')} (30d)</span>
+            <span className="text-[11px] text-slate-400 tabular-nums">{monthlyTxns} orders</span>
+          </div>
+          <p className="text-sm font-bold text-[#1B4353] mt-0.5 tabular-nums">
+            {t('common.currency')} {monthlyTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </p>
+        </button>
       </div>
 
       {loading ? (

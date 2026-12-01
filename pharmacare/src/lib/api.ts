@@ -41,7 +41,7 @@ class ApiClient {
           !endpoint.startsWith('/auth/register')
         ) {
           localStorage.removeItem('auth_token');
-          localStorage.removeItem('user_data');
+          localStorage.removeItem('user');
           document.cookie = 'auth_token=; path=/; max-age=0';
           if (window.location.pathname !== '/login') {
             window.location.href = '/login';

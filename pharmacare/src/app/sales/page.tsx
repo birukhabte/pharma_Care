@@ -138,11 +138,11 @@ export default function SalesPage() {
   }
 
   // Pharmacists and admins see order creation view
-  return <PharmacistView headerExtra={adminModeSwitcher} />;
+  return <PharmacistView headerExtra={adminModeSwitcher} isAdmin={userRole === 'admin'} />;
 }
 
 // Pharmacist View - Create Orders
-function PharmacistView({ headerExtra }: { headerExtra?: React.ReactNode }) {
+function PharmacistView({ headerExtra, isAdmin = false }: { headerExtra?: React.ReactNode; isAdmin?: boolean }) {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -155,6 +155,10 @@ function PharmacistView({ headerExtra }: { headerExtra?: React.ReactNode }) {
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState('cash');
+  const [amountReceived, setAmountReceived] = useState('');
+  const [processingPayment, setProcessingPayment] = useState(false);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -298,6 +302,75 @@ function PharmacistView({ headerExtra }: { headerExtra?: React.ReactNode }) {
     } catch (error: any) {
       console.error('Failed to save order:', error);
       toast.error(t('sales.messages.saveOrderFailed', { error: error.message || t('sales.messages.unknownError') }));
+    }
+  };
+
+  const handleOpenAdminPayment = () => {
+    if (cart.length === 0) {
+      toast.error(t('sales.messages.addItemsToCart'));
+      return;
+    }
+    if (!customerName.trim()) {
+      toast.error(t('sales.messages.enterCustomerName'));
+      return;
+    }
+    setPaymentMethod('cash');
+    setAmountReceived(total.toFixed(2));
+    setShowPaymentModal(true);
+  };
+
+  const adminChangeAmount = paymentMethod === 'cash' && amountReceived
+    ? Math.max(0, parseFloat(amountReceived) - total)
+    : 0;
+
+  const handleAdminCompletePayment = async () => {
+    if (paymentMethod === 'cash' && (!amountReceived || parseFloat(amountReceived) < total)) {
+      toast.error(t('sales.messages.insufficientAmount'));
+      return;
+    }
+
+    setProcessingPayment(true);
+    try {
+      const created = await api.createOrder({
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim(),
+        items: cart.map(item => ({
+          medicineId: item.id,
+          name: item.name,
+          generic: item.generic,
+          price: item.price,
+          quantity: item.quantity,
+          category: item.category
+        })),
+        subtotal,
+        discount: discountAmount,
+        total,
+      });
+
+      const orderId = created?.order?._id || created?._id;
+      if (!orderId) {
+        throw new Error('Failed to retrieve created order ID');
+      }
+
+      await api.completeOrder(orderId, {
+        paymentMethod,
+        amountReceived: paymentMethod === 'cash' ? parseFloat(amountReceived) : total,
+        change: paymentMethod === 'cash' ? adminChangeAmount : 0,
+      });
+
+      toast.success(t('sales.messages.saleCompleted'));
+      setShowPaymentModal(false);
+      setCart([]);
+      setCustomerName('Walk-in Customer');
+      setCustomerPhone('');
+      setDiscount(0);
+      setAmountReceived('');
+      loadInventory();
+    } catch (error: any) {
+      console.error('Failed to complete payment:', error);
+      toast.error(t('sales.messages.completeSaleFailed', { error: error.message || t('sales.messages.unknownError') }));
+    } finally {
+      setProcessingPayment(false);
     }
   };
 
@@ -637,19 +710,135 @@ function PharmacistView({ headerExtra }: { headerExtra?: React.ReactNode }) {
             </div>
 
             <div className="px-5 pb-5 pt-1">
-              <button
-                type="button"
-                onClick={handleSaveOrder}
-                disabled={cart.length === 0 || !customerName.trim()}
-                className="w-full py-3 bg-[#0066CC] hover:bg-[#0055AD] disabled:bg-slate-200 disabled:text-slate-400 text-white font-semibold text-sm rounded-xl transition-colors flex items-center justify-center gap-2 shadow-xs"
-              >
-                <FileText size={16} />
-                {t('sales.cart.saveOrder')}
-              </button>
+              {isAdmin ? (
+                <button
+                  type="button"
+                  onClick={handleOpenAdminPayment}
+                  disabled={cart.length === 0 || !customerName.trim()}
+                  className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-semibold text-sm rounded-xl transition-colors flex items-center justify-center gap-2 shadow-xs"
+                >
+                  <CheckCircle size={16} />
+                  {t('sales.modal.completeSale')}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleSaveOrder}
+                  disabled={cart.length === 0 || !customerName.trim()}
+                  className="w-full py-3 bg-[#0066CC] hover:bg-[#0055AD] disabled:bg-slate-200 disabled:text-slate-400 text-white font-semibold text-sm rounded-xl transition-colors flex items-center justify-center gap-2 shadow-xs"
+                >
+                  <FileText size={16} />
+                  {t('sales.cart.saveOrder')}
+                </button>
+              )}
             </div>
           </div>
         </div>
       </div>
+
+      {isAdmin && showPaymentModal && (
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">{t('sales.modal.title')}</h2>
+                <p className="text-xs text-slate-500 mt-0.5">{customerName.trim()}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPaymentModal(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-4 space-y-2">
+              <div className="flex justify-between text-xs text-slate-500">
+                <span>{t('sales.cart.subtotal')}</span>
+                <span>{t('common.currency')} {subtotal.toFixed(2)}</span>
+              </div>
+              {discountAmount > 0 && (
+                <div className="flex justify-between text-xs text-emerald-600">
+                  <span>{t('sales.cart.discount')} ({discount}%)</span>
+                  <span>-{t('common.currency')} {discountAmount.toFixed(2)}</span>
+                </div>
+              )}
+              <div className="flex justify-between items-center pt-2 border-t border-slate-200">
+                <span className="text-sm font-semibold text-slate-700">{t('sales.modal.totalAmount')}</span>
+                <span className="text-xl font-bold text-[#0066CC]">{t('common.currency')} {total.toFixed(2)}</span>
+              </div>
+            </div>
+
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-slate-700 mb-2">{t('sales.modal.paymentMethod')}</label>
+              <div className="grid grid-cols-3 gap-2">
+                {paymentMethods.map((method) => (
+                  <button
+                    key={method.id}
+                    type="button"
+                    onClick={() => setPaymentMethod(method.id)}
+                    className={`p-3 rounded-xl border-2 text-center transition-all flex flex-col items-center justify-center gap-1 ${
+                      paymentMethod === method.id
+                        ? 'border-[#0066CC] bg-blue-50 text-[#0066CC]'
+                        : 'border-slate-200 hover:border-slate-300 text-slate-600'
+                    }`}
+                  >
+                    {method.icon}
+                    <span className="text-xs font-medium">{method.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {paymentMethod === 'cash' && (
+              <div className="mb-4 space-y-3">
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                    {t('sales.modal.amountReceived')}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={amountReceived}
+                    onChange={(e) => setAmountReceived(e.target.value)}
+                    placeholder="0.00"
+                    className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#0066CC]/25 focus:border-[#0066CC]"
+                  />
+                </div>
+                {parseFloat(amountReceived) >= total && (
+                  <div className="flex items-center justify-between p-3 bg-emerald-50 border border-emerald-200 rounded-xl">
+                    <span className="text-sm font-medium text-emerald-700">{t('sales.modal.change')}</span>
+                    <span className="text-base font-bold text-emerald-700">
+                      {t('common.currency')} {adminChangeAmount.toFixed(2)}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowPaymentModal(false)}
+                disabled={processingPayment}
+                className="flex-1 py-2.5 border border-slate-200 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50"
+              >
+                {t('actions.cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={handleAdminCompletePayment}
+                disabled={processingPayment || (paymentMethod === 'cash' && (!amountReceived || parseFloat(amountReceived) < total))}
+                className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 text-white rounded-xl text-sm font-semibold flex items-center justify-center gap-2"
+              >
+                <CheckCircle size={16} />
+                {processingPayment ? 'Processing...' : t('sales.modal.completeSale')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </AppLayout>
   );
 }
@@ -664,18 +853,11 @@ function CashierView({ headerExtra }: { headerExtra?: React.ReactNode }) {
   const [amountReceived, setAmountReceived] = useState('');
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [currentUserName, setCurrentUserName] = useState('');
   const receiptRef = useRef<HTMLDivElement>(null);
 
   // Load orders on mount
   useEffect(() => {
     loadOrders();
-    // Get current user name from localStorage
-    const user = localStorage.getItem('user');
-    if (user) {
-      const userData = JSON.parse(user);
-      setCurrentUserName(userData.fullName || '');
-    }
   }, []);
 
   const loadOrders = async () => {
@@ -736,21 +918,14 @@ function CashierView({ headerExtra }: { headerExtra?: React.ReactNode }) {
   const pendingCount = allOrders.filter(o => o.status === 'pending').length;
   const completedCount = allOrders.filter(o => o.status === 'completed').length;
 
-  // Calculate cashier's performance metrics for today
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  
-  const myCompletedOrdersToday = allOrders.filter(order => {
-    if (order.status !== 'completed' || !order.completedBy || !order.completedAt) return false;
-    const completedDate = new Date(order.completedAt);
-    return completedDate >= today && order.completedBy === currentUserName;
-  });
+  // Calculate real sales metrics from completed orders in database
+  const completedOrdersList = allOrders.filter(order => order.status === 'completed');
 
-  const myTotalSalesToday = myCompletedOrdersToday.reduce((sum, order) => sum + order.total, 0);
-  const myTransactionsToday = myCompletedOrdersToday.length;
-  const myCashCollected = myCompletedOrdersToday
+  const myTotalSalesToday = completedOrdersList.reduce((sum, order) => sum + (order.total || 0), 0);
+  const myTransactionsToday = completedOrdersList.length;
+  const myCashCollected = completedOrdersList
     .filter(order => order.paymentMethod === 'cash')
-    .reduce((sum, order) => sum + order.total, 0);
+    .reduce((sum, order) => sum + (order.total || 0), 0);
 
   const changeAmount = amountReceived ? parseFloat(amountReceived) - (selectedOrder?.total || 0) : 0;
 

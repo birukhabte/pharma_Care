@@ -61,9 +61,17 @@ export default function InventoryPage() {
   const [sortAsc, setSortAsc] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [savingCategory, setSavingCategory] = useState(false);
+  const [categoryForm, setCategoryForm] = useState<{ name: string; type: ItemType; description: string }>({
+    name: '',
+    type: 'medicine',
+    description: '',
+  });
   const [loading, setLoading] = useState(false);
   const [medicines, setMedicines] = useState<InventoryItem[]>([]);
   const [products, setProducts] = useState<InventoryItem[]>([]);
+  const [categories, setCategories] = useState<Array<{ _id: string; name: string; type: ItemType }>>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [formData, setFormData] = useState({
@@ -84,9 +92,21 @@ export default function InventoryPage() {
     setCurrentPage(1);
   }, [search, filterStatus, categoryFilter, activeTab]);
 
+  const loadCategories = async (type: ItemType) => {
+    try {
+      const response = await api.getCategories(type);
+      setCategories(response.categories || []);
+    } catch (error) {
+      console.error('Failed to load categories:', error);
+      setCategories([]);
+    }
+  };
+
   // Load data when tab changes
   useEffect(() => {
     setCurrentPage(1);
+    setCategoryFilter('all');
+    loadCategories(activeTab);
     if (activeTab === 'medicine') {
       loadMedicines();
     } else {
@@ -313,28 +333,37 @@ export default function InventoryPage() {
     }
   };
 
-  const getCategoryOptions = () => {
-    if (activeTab === 'medicine') {
-      return [
-        'Analgesics',
-        'Antibiotics',
-        'Antidiabetics',
-        'Statins',
-        'Antacids',
-        'Antihistamines',
-        'NSAIDs',
-        'Vitamins',
-        'Antihypertensives',
-        'Bronchodilators',
-      ];
-    } else {
-      return [
-        'Medical Supplies',
-        'Personal Care',
-        'Cosmetics',
-        'Baby Care',
-      ];
+  const openCategoryModal = () => {
+    setCategoryForm({ name: '', type: activeTab, description: '' });
+    setShowCategoryModal(true);
+  };
+
+  const handleCreateCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!categoryForm.name.trim()) return;
+    setSavingCategory(true);
+    try {
+      await api.createCategory({
+        name: categoryForm.name.trim(),
+        type: categoryForm.type,
+        description: categoryForm.description.trim(),
+      });
+      await loadCategories(activeTab);
+      toast.success(`Category "${categoryForm.name.trim()}" created`);
+      setShowCategoryModal(false);
+    } catch (error: any) {
+      toast.error(error?.message || 'Failed to create category');
+    } finally {
+      setSavingCategory(false);
     }
+  };
+
+  const getCategoryOptions = () => {
+    const names = categories.map((c) => c.name);
+    if (editingItem?.category && !names.includes(editingItem.category)) {
+      return [editingItem.category, ...names];
+    }
+    return names;
   };
 
   // Get data based on active tab
@@ -398,7 +427,7 @@ export default function InventoryPage() {
             <h1 className="text-2xl font-bold text-slate-800">{t('inventory.title')}</h1>
             <p className="text-sm text-slate-500 mt-0.5">{t('inventory.subtitle')}</p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
             <button 
               onClick={openAddModal}
               disabled={loading}
@@ -406,6 +435,14 @@ export default function InventoryPage() {
             >
               <Plus size={15} />
               {t('inventory.addItem')}
+            </button>
+            <button
+              type="button"
+              onClick={openCategoryModal}
+              className="flex items-center gap-2 px-4 py-2 bg-white border border-[#BFD5E0] text-[#1B4353] text-sm font-medium rounded-lg hover:bg-[#E2EFF5]/60 transition-colors"
+            >
+              <Plus size={15} />
+              Add Category
             </button>
             <button 
               onClick={() => activeTab === 'medicine' ? loadMedicines() : loadProducts()}
@@ -450,45 +487,30 @@ export default function InventoryPage() {
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-sm font-medium text-slate-700">{t('inventory.filterByCategory')}</span>
               <button
-                onClick={() => setCategoryFilter('Medical Supplies')}
+                type="button"
+                onClick={() => setCategoryFilter('all')}
                 className={`px-3 py-1.5 text-sm rounded-lg transition-colors ${
-                  categoryFilter === 'Medical Supplies'
-                    ? 'bg-teal-600 text-white'
+                  categoryFilter === 'all'
+                    ? 'bg-[#1B4353] text-white'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
-                {t('inventory.categories.medicalSupplies')}
+                All
               </button>
-              <button
-                onClick={() => setCategoryFilter('Personal Care')}
-                className={`px-3 py-1.5 text-sm rounded-lg transition-colors ${
-                  categoryFilter === 'Personal Care'
-                    ? 'bg-teal-600 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                {t('inventory.categories.personalCare')}
-              </button>
-              <button
-                onClick={() => setCategoryFilter('Cosmetics')}
-                className={`px-3 py-1.5 text-sm rounded-lg transition-colors ${
-                  categoryFilter === 'Cosmetics'
-                    ? 'bg-teal-600 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                {t('inventory.categories.cosmetics')}
-              </button>
-              <button
-                onClick={() => setCategoryFilter('Baby Care')}
-                className={`px-3 py-1.5 text-sm rounded-lg transition-colors ${
-                  categoryFilter === 'Baby Care'
-                    ? 'bg-teal-600 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                {t('inventory.categories.babyCare')}
-              </button>
+              {categories.map((cat) => (
+                <button
+                  key={cat._id}
+                  type="button"
+                  onClick={() => setCategoryFilter(cat.name)}
+                  className={`px-3 py-1.5 text-sm rounded-lg transition-colors ${
+                    categoryFilter === cat.name
+                      ? 'bg-[#1B4353] text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {cat.name}
+                </button>
+              ))}
             </div>
           </div>
         )}
@@ -950,6 +972,83 @@ export default function InventoryPage() {
                     : editingItem
                       ? 'Save Changes'
                       : t('inventory.addItem')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Add Category Modal */}
+      {showCategoryModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl shadow-modal w-full max-w-md overflow-hidden">
+            <div className="flex items-center justify-between p-5 border-b border-slate-200">
+              <div>
+                <h2 className="text-lg font-bold text-slate-800">Add Category</h2>
+                <p className="text-xs text-slate-500 mt-0.5">Create a new inventory category</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCategoryModal(false)}
+                className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors"
+              >
+                <X size={18} className="text-slate-500" />
+              </button>
+            </div>
+            <form onSubmit={handleCreateCategory} className="p-5 space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                  Category Name <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={categoryForm.name}
+                  onChange={(e) => setCategoryForm({ ...categoryForm, name: e.target.value })}
+                  placeholder="e.g. Pediatrics, Dermatology..."
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1B4353]/25 focus:border-[#1B4353] text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                  Type <span className="text-red-500">*</span>
+                </label>
+                <select
+                  value={categoryForm.type}
+                  onChange={(e) => setCategoryForm({ ...categoryForm, type: e.target.value as ItemType })}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1B4353]/25 focus:border-[#1B4353] text-sm bg-white"
+                >
+                  <option value="medicine">Medicine</option>
+                  <option value="non-medicine">Other Product</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                  Description
+                </label>
+                <input
+                  type="text"
+                  value={categoryForm.description}
+                  onChange={(e) => setCategoryForm({ ...categoryForm, description: e.target.value })}
+                  placeholder="Optional description"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1B4353]/25 focus:border-[#1B4353] text-sm"
+                />
+              </div>
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setShowCategoryModal(false)}
+                  className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
+                >
+                  {t('actions.cancel')}
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingCategory}
+                  className="px-4 py-2 text-sm font-medium bg-[#1B4353] text-white rounded-lg hover:bg-[#153542] transition-colors disabled:opacity-50"
+                >
+                  {savingCategory ? 'Saving...' : 'Create Category'}
                 </button>
               </div>
             </form>

@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { X, Loader2, Pill, Package, DollarSign, Building2, ChevronDown, Calendar } from 'lucide-react';
 import type { Medicine } from './MedicineTable';
 import { useTranslation } from '@/i18n';
+import { api } from '@/lib/api';
 
 interface AddMedicineModalProps {
   medicine: Medicine | null;
@@ -45,6 +46,27 @@ export default function AddMedicineModal({
 }: AddMedicineModalProps) {
   const isEditing = !!medicine;
   const { t } = useTranslation();
+  const [categoryOptions, setCategoryOptions] = useState<string[]>(CATEGORIES);
+
+  useEffect(() => {
+    let active = true;
+    api.getCategories('medicine')
+      .then((res) => {
+        if (!active) return;
+        const names = (res.categories || []).map((c: { name: string }) => c.name).filter(Boolean);
+        if (names.length > 0) {
+          setCategoryOptions(
+            medicine?.category && !names.includes(medicine.category)
+              ? [medicine.category, ...names]
+              : names
+          );
+        }
+      })
+      .catch(() => {
+        // Keep fallback CATEGORIES on error
+      });
+    return () => { active = false; };
+  }, [medicine?.category]);
 
   const {
     register,
@@ -182,7 +204,7 @@ export default function AddMedicineModal({
                       {...register('category', { required: t('medicines.modal.categoryRequired') })}
                     >
                       <option value="">{t('medicines.modal.selectCategory')}</option>
-                      {CATEGORIES.map((c) => (
+                      {categoryOptions.map((c) => (
                         <option key={`cat-opt-${c}`} value={c}>{c}</option>
                       ))}
                     </select>

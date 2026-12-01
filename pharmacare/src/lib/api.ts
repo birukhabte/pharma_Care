@@ -297,6 +297,32 @@ class ApiClient {
     });
   }
 
+  // Categories
+  async getCategories(type?: 'medicine' | 'non-medicine') {
+    const query = type ? `?type=${encodeURIComponent(type)}` : '';
+    return this.request(`/categories${query}`);
+  }
+
+  async createCategory(category: { name: string; type: 'medicine' | 'non-medicine'; description?: string }) {
+    return this.request('/categories', {
+      method: 'POST',
+      body: JSON.stringify(category),
+    });
+  }
+
+  async updateCategory(id: string, category: { name?: string; description?: string; isActive?: boolean }) {
+    return this.request(`/categories/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(category),
+    });
+  }
+
+  async deleteCategory(id: string) {
+    return this.request(`/categories/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
   // Orders
   async getPendingOrders() {
     return this.request('/orders/pending');

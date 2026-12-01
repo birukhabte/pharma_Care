@@ -18,6 +18,7 @@ const settingsRoutes = require('./routes/settings');
 const auditLogRoutes = require('./routes/auditLogs');
 
 const productRoutes = require('./routes/products');
+const categoryRoutes = require('./routes/categories');
 const orderRoutes = require('./routes/orders');
 const userRoutes = require('./routes/users');
 
@@ -67,6 +68,7 @@ app.use('/api/settings', settingsRoutes);
 app.use('/api/audit-logs', auditLogRoutes);
 
 app.use('/api/products', productRoutes);
+app.use('/api/categories', categoryRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/users', userRoutes);
 

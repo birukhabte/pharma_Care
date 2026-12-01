@@ -9,7 +9,7 @@ const productSchema = new mongoose.Schema({
   category: {
     type: String,
     required: true,
-    enum: ['Medical Supplies', 'Personal Care & Hygiene', 'Cosmetics & Beauty', 'Baby Care']
+    trim: true
   },
   sku: {
     type: String,

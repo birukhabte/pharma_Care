@@ -5,6 +5,7 @@ import AppLayout from '@/components/AppLayout';
 import TablePagination from '@/components/ui/TablePagination';
 import { api } from '@/lib/api';
 import { useTranslation } from '@/i18n';
+import { toast } from 'sonner';
 import {
   Package,
   AlertTriangle,
@@ -17,6 +18,7 @@ import {
   Pill,
   ShoppingBag,
   Plus,
+  Pencil,
   X,
 } from 'lucide-react';
 
@@ -32,6 +34,7 @@ interface InventoryItem {
   maxStock: number;
   unit: string;
   location: string;
+  price?: number;
   lastRestocked: string;
   status: 'in-stock' | 'low-stock' | 'out-of-stock' | 'overstocked';
   type: ItemType;
@@ -57,6 +60,7 @@ export default function InventoryPage() {
   const [sortKey, setSortKey] = useState<SortKey>('name');
   const [sortAsc, setSortAsc] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
   const [loading, setLoading] = useState(false);
   const [medicines, setMedicines] = useState<InventoryItem[]>([]);
   const [products, setProducts] = useState<InventoryItem[]>([]);
@@ -114,6 +118,7 @@ export default function InventoryPage() {
           maxStock: med.maxStock || 1000,
           unit: med.dosageForm || med.unit || 'Units',
           location: med.location || 'Pharmacy',
+          price: med.unitPrice ?? 0,
           lastRestocked: med.updatedAt ? new Date(med.updatedAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
           status: calculateStatus(med.stockQty || med.stock || 0, med.reorderLevel || med.minStock || 0, med.maxStock || 1000),
           type: 'medicine',
@@ -150,6 +155,7 @@ export default function InventoryPage() {
         maxStock: prod.maxStock,
         unit: prod.unit,
         location: prod.location,
+        price: prod.unitPrice ?? prod.price ?? 0,
         lastRestocked: prod.lastRestocked ? new Date(prod.lastRestocked).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
         status: prod.status,
         type: 'non-medicine'
@@ -182,24 +188,96 @@ export default function InventoryPage() {
     }
   };
 
-  const handleAddItem = async (e: React.FormEvent) => {
+  const resetForm = () => {
+    setFormData({
+      name: '',
+      category: '',
+      sku: '',
+      currentStock: '',
+      minStock: '',
+      maxStock: '',
+      unit: '',
+      location: '',
+      productionDate: '',
+      expiryDate: '',
+      price: '',
+    });
+  };
+
+  const openAddModal = () => {
+    setEditingItem(null);
+    resetForm();
+    setShowAddModal(true);
+  };
+
+  const openEditModal = (item: InventoryItem) => {
+    setEditingItem(item);
+    setFormData({
+      name: item.name || '',
+      category: item.category || '',
+      sku: item.sku || '',
+      currentStock: String(item.currentStock ?? 0),
+      minStock: String(item.minStock ?? 0),
+      maxStock: String(item.maxStock ?? 1000),
+      unit: item.unit || '',
+      location: item.location || 'Pharmacy',
+      productionDate: item.productionDate || '',
+      expiryDate: item.expiryDate || '',
+      price: String(item.price ?? 0),
+    });
+    setShowAddModal(true);
+  };
+
+  const handleSaveItem = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     
     try {
-      if (activeTab === 'medicine') {
-        // For medicines, use medicine API with proper field mapping
-        const price = parseFloat(formData.price) || 0;
+      const price = parseFloat(formData.price) || 0;
+      const stockQty = parseInt(formData.currentStock) || 0;
+      const reorderLevel = parseInt(formData.minStock) || 0;
+
+      if (editingItem) {
+        if (editingItem.type === 'medicine') {
+          await api.updateMedicine(editingItem.id, {
+            name: formData.name,
+            category: formData.category,
+            stockQty,
+            reorderLevel,
+            unitPrice: price,
+            costPrice: price * 0.7,
+            dosageForm: formData.unit || 'Tablet',
+            hsnCode: formData.sku,
+            productionDate: formData.productionDate || undefined,
+            expiryDate: formData.expiryDate || undefined,
+          });
+          await loadMedicines();
+        } else {
+          await api.updateProduct(editingItem.id, {
+            name: formData.name,
+            category: formData.category,
+            sku: formData.sku,
+            currentStock: stockQty,
+            minStock: reorderLevel,
+            maxStock: parseInt(formData.maxStock) || 1000,
+            unit: formData.unit,
+            location: formData.location,
+            unitPrice: price,
+          });
+          await loadProducts();
+        }
+        toast.success(`${formData.name} updated successfully`);
+      } else if (activeTab === 'medicine') {
         await api.createMedicine({
           name: formData.name,
-          genericName: formData.name, // Use name as generic name if not provided
+          genericName: formData.name,
           category: formData.category,
           manufacturer: 'Unknown',
           supplier: 'Unknown',
-          stockQty: parseInt(formData.currentStock),
-          reorderLevel: parseInt(formData.minStock),
+          stockQty,
+          reorderLevel,
           unitPrice: price,
-          costPrice: price * 0.7, // Assume 30% markup
+          costPrice: price * 0.7,
           dosageForm: formData.unit || 'Tablet',
           strength: 'N/A',
           hsnCode: formData.sku,
@@ -207,41 +285,29 @@ export default function InventoryPage() {
           expiryDate: formData.expiryDate || undefined,
         });
         await loadMedicines();
+        toast.success(`${formData.name} added successfully`);
       } else {
-        // For products, use product API
-        const itemData = {
+        await api.createProduct({
           name: formData.name,
           category: formData.category,
           sku: formData.sku,
-          currentStock: parseInt(formData.currentStock),
-          minStock: parseInt(formData.minStock),
-          maxStock: parseInt(formData.maxStock),
+          currentStock: stockQty,
+          minStock: reorderLevel,
+          maxStock: parseInt(formData.maxStock) || 1000,
           unit: formData.unit,
           location: formData.location,
-          price: parseFloat(formData.price) || 0,
-        };
-        await api.createProduct(itemData);
+          unitPrice: price,
+        });
         await loadProducts();
+        toast.success(`${formData.name} added successfully`);
       }
 
-      // Reset form and close modal
-      setFormData({
-        name: '',
-        category: '',
-        sku: '',
-        currentStock: '',
-        minStock: '',
-        maxStock: '',
-        unit: '',
-        location: '',
-        productionDate: '',
-        expiryDate: '',
-        price: '',
-      });
+      resetForm();
+      setEditingItem(null);
       setShowAddModal(false);
-    } catch (error) {
-      console.error('Failed to add item:', error);
-      alert(t('inventory.addFailedAlert'));
+    } catch (error: any) {
+      console.error('Failed to save item:', error);
+      toast.error(error?.message || t('inventory.addFailedAlert'));
     } finally {
       setLoading(false);
     }
@@ -334,9 +400,9 @@ export default function InventoryPage() {
           </div>
           <div className="flex items-center gap-3">
             <button 
-              onClick={() => setShowAddModal(true)}
+              onClick={openAddModal}
               disabled={loading}
-              className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex items-center gap-2 px-4 py-2 bg-[#0066CC] text-white text-sm font-medium rounded-lg hover:bg-[#0055AD] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Plus size={15} />
               {t('inventory.addItem')}
@@ -533,19 +599,20 @@ export default function InventoryPage() {
                     </button>
                   </th>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">{t('inventory.table.status')}</th>
+                  <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
                 {loading ? (
                   <tr>
-                    <td colSpan={activeTab === 'medicine' ? 8 : 6} className="text-center py-12 text-slate-400">
+                    <td colSpan={activeTab === 'medicine' ? 9 : 7} className="text-center py-12 text-slate-400">
                       <RefreshCw size={20} className="animate-spin inline-block mr-2" />
                       {t('inventory.loading')}
                     </td>
                   </tr>
                 ) : filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={activeTab === 'medicine' ? 8 : 6} className="text-center py-12 text-slate-400">
+                    <td colSpan={activeTab === 'medicine' ? 9 : 7} className="text-center py-12 text-slate-400">
                       {tabFilteredData.length === 0 
                         ? t('inventory.emptyNoTabItems', { type: activeTab === 'medicine' ? t('inventory.typeMedicines') : t('inventory.typeProducts') })
                         : t('inventory.emptyNoMatch')}
@@ -616,6 +683,17 @@ export default function InventoryPage() {
                               {t(`inventory.statuses.${item.status}`)}
                             </span>
                           </td>
+                          <td className="px-4 py-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(item)}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#1B4353] bg-[#E2EFF5] hover:bg-[#d2e4ee] rounded-lg transition-colors"
+                              title="Edit item"
+                            >
+                              <Pencil size={13} />
+                              Edit
+                            </button>
+                          </td>
                         </tr>
                       );
                     })}
@@ -647,14 +725,22 @@ export default function InventoryPage() {
             <div className="flex items-center justify-between p-6 border-b border-slate-200">
               <div>
                 <h2 className="text-xl font-bold text-slate-800">
-                  {activeTab === 'medicine' ? t('inventory.modal.addNewMedicine') : t('inventory.modal.addNewProduct')}
+                  {editingItem
+                    ? `Edit ${editingItem.type === 'medicine' ? 'Medicine' : 'Product'}`
+                    : activeTab === 'medicine'
+                      ? t('inventory.modal.addNewMedicine')
+                      : t('inventory.modal.addNewProduct')}
                 </h2>
                 <p className="text-sm text-slate-500 mt-0.5">
                   {t('inventory.modal.subtitle')}
                 </p>
               </div>
               <button
-                onClick={() => setShowAddModal(false)}
+                type="button"
+                onClick={() => {
+                  setShowAddModal(false);
+                  setEditingItem(null);
+                }}
                 className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
               >
                 <X size={20} className="text-slate-500" />
@@ -662,7 +748,7 @@ export default function InventoryPage() {
             </div>
 
             {/* Modal Body */}
-            <form onSubmit={handleAddItem} className="p-6 space-y-4">
+            <form onSubmit={handleSaveItem} className="p-6 space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Product Name */}
                 <div className="md:col-span-2">
@@ -844,7 +930,10 @@ export default function InventoryPage() {
               <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
                 <button
                   type="button"
-                  onClick={() => setShowAddModal(false)}
+                  onClick={() => {
+                    setShowAddModal(false);
+                    setEditingItem(null);
+                  }}
                   className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
                 >
                   {t('actions.cancel')}
@@ -852,9 +941,15 @@ export default function InventoryPage() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="px-4 py-2 text-sm font-medium bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-4 py-2 text-sm font-medium bg-[#0066CC] text-white rounded-lg hover:bg-[#0055AD] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {loading ? t('inventory.modal.adding') : t('inventory.addItem')}
+                  {loading
+                    ? editingItem
+                      ? 'Saving...'
+                      : t('inventory.modal.adding')
+                    : editingItem
+                      ? 'Save Changes'
+                      : t('inventory.addItem')}
                 </button>
               </div>
             </form>

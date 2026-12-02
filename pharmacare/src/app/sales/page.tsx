@@ -159,14 +159,41 @@ function PharmacistView({ headerExtra, isAdmin = false }: { headerExtra?: React.
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [amountReceived, setAmountReceived] = useState('');
   const [processingPayment, setProcessingPayment] = useState(false);
+  const [taxConfig, setTaxConfig] = useState<{
+    taxEnabled: boolean;
+    taxes: Array<{
+      name: string;
+      rate: number;
+      appliesTo: 'all' | 'medicine' | 'non-medicine';
+      includedInPrice: boolean;
+      isActive: boolean;
+    }>;
+  }>({
+    taxEnabled: false,
+    taxes: [],
+  });
 
   useEffect(() => {
     setCurrentPage(1);
   }, [search, typeFilter, categoryFilter]);
 
-  // Load medicines and products on mount
+  // Load medicines, products, and tax configuration on mount
   useEffect(() => {
     loadInventory();
+    api.getSettings()
+      .then((s) => {
+        if (!s) return;
+        const taxes = Array.isArray(s.taxes) && s.taxes.length > 0
+          ? s.taxes
+          : s.taxRate > 0
+            ? [{ name: s.taxName || 'VAT', rate: Number(s.taxRate), appliesTo: 'all' as const, includedInPrice: Boolean(s.taxIncluded), isActive: true }]
+            : [];
+        setTaxConfig({
+          taxEnabled: Boolean(s.taxEnabled),
+          taxes,
+        });
+      })
+      .catch(() => {});
   }, []);
 
   const loadInventory = async () => {
@@ -264,7 +291,27 @@ function PharmacistView({ headerExtra, isAdmin = false }: { headerExtra?: React.
 
   const subtotal = cart.reduce((sum, i) => sum + i.price * i.quantity, 0);
   const discountAmount = (subtotal * discount) / 100;
-  const total = subtotal - discountAmount;
+  const discountFactor = subtotal > 0 ? Math.max(0, subtotal - discountAmount) / subtotal : 1;
+
+  const taxBreakdown = taxConfig.taxEnabled
+    ? taxConfig.taxes
+        .filter((t) => t.isActive && t.rate > 0)
+        .map((t) => {
+          const base = cart
+            .filter((item) => t.appliesTo === 'all' || (t.appliesTo === 'medicine' ? item.type === 'medicine' : item.type === 'product'))
+            .reduce((sum, item) => sum + item.price * item.quantity * discountFactor, 0);
+          const amount = t.includedInPrice
+            ? base - base / (1 + t.rate / 100)
+            : (base * t.rate) / 100;
+          return { ...t, amount };
+        })
+        .filter((t) => t.amount > 0)
+    : [];
+
+  const exclusiveTaxTotal = taxBreakdown
+    .filter((t) => !t.includedInPrice)
+    .reduce((sum, t) => sum + t.amount, 0);
+  const total = Math.max(0, subtotal - discountAmount) + exclusiveTaxTotal;
 
   const handleSaveOrder = async () => {
     if (cart.length === 0) {
@@ -701,6 +748,16 @@ function PharmacistView({ headerExtra, isAdmin = false }: { headerExtra?: React.
                   </span>
                 )}
               </div>
+              {taxBreakdown.map((taxLine, idx) => (
+                <div key={`cart-tax-${idx}`} className="flex items-center justify-between text-xs text-slate-500">
+                  <span>
+                    {taxLine.name} ({taxLine.rate}%{taxLine.includedInPrice ? ' incl.' : ''})
+                  </span>
+                  <span className="font-medium tabular-nums">
+                    {t('common.currency')} {taxLine.amount.toFixed(2)}
+                  </span>
+                </div>
+              ))}
               <div className="flex items-center justify-between pt-2 border-t border-slate-200/70">
                 <span className="text-sm font-bold text-slate-900">{t('sales.cart.total')}</span>
                 <span className="text-lg font-bold text-[#0066CC] tabular-nums">

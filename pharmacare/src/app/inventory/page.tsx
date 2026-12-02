@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import AppLayout from '@/components/AppLayout';
 import TablePagination from '@/components/ui/TablePagination';
 import BulkUploadPanel, { downloadInventoryTemplate } from './components/BulkUploadPanel';
@@ -84,6 +85,8 @@ export default function InventoryPage() {
   const [savingMovement, setSavingMovement] = useState(false);
   const [movementMedSearch, setMovementMedSearch] = useState('');
   const [movementDropdownOpen, setMovementDropdownOpen] = useState(false);
+  const [movementModalTab, setMovementModalTab] = useState<'record' | 'history'>('record');
+  const [historyTypeFilter, setHistoryTypeFilter] = useState<string>('all');
   const [movementForm, setMovementForm] = useState({
     medicineId: '',
     type: 'in' as 'in' | 'out' | 'adjustment' | 'return' | 'expired' | 'damaged',
@@ -91,7 +94,6 @@ export default function InventoryPage() {
     reason: '',
     notes: '',
   });
-  const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [movements, setMovements] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -431,7 +433,22 @@ export default function InventoryPage() {
     });
     setMovementMedSearch('');
     setMovementDropdownOpen(false);
+    setMovementModalTab('record');
+    setHistoryTypeFilter('all');
     setShowMovementModal(true);
+  };
+
+  const loadMovementHistory = async () => {
+    setLoadingHistory(true);
+    try {
+      const res = await api.getStockMovements({ limit: 100 });
+      setMovements(res?.movements || []);
+    } catch (error: any) {
+      toast.error(error?.message || 'Failed to load stock movement history');
+      setMovements([]);
+    } finally {
+      setLoadingHistory(false);
+    }
   };
 
   const handleSaveMovement = async (e: React.FormEvent) => {
@@ -452,25 +469,13 @@ export default function InventoryPage() {
       });
       await loadMedicines();
       toast.success('Stock movement recorded');
-      setShowMovementModal(false);
+      setMovementForm((prev) => ({ ...prev, quantity: '', reason: '', notes: '' }));
+      setMovementModalTab('history');
+      await loadMovementHistory();
     } catch (error: any) {
       toast.error(error?.message || 'Failed to record stock movement');
     } finally {
       setSavingMovement(false);
-    }
-  };
-
-  const openMovementHistory = async () => {
-    setShowHistoryModal(true);
-    setLoadingHistory(true);
-    try {
-      const res = await api.getStockMovements({ limit: 50 });
-      setMovements(res?.movements || []);
-    } catch (error: any) {
-      toast.error(error?.message || 'Failed to load stock movement history');
-      setMovements([]);
-    } finally {
-      setLoadingHistory(false);
     }
   };
 
@@ -615,24 +620,13 @@ export default function InventoryPage() {
               Add Category
             </button>
             {activeTab === 'medicine' && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => openMovementModal()}
-                  className="flex items-center gap-2 px-4 py-2 bg-white border border-[#BFD5E0] text-[#1B4353] text-sm font-medium rounded-lg hover:bg-[#E2EFF5]/60 transition-colors"
-                >
-                  <ArrowLeftRight size={15} />
-                  Stock In / Out
-                </button>
-                <button
-                  type="button"
-                  onClick={openMovementHistory}
-                  className="flex items-center gap-2 px-4 py-2 bg-white border border-[#BFD5E0] text-[#1B4353] text-sm font-medium rounded-lg hover:bg-[#E2EFF5]/60 transition-colors"
-                >
-                  <History size={15} />
-                  History
-                </button>
-              </>
+              <Link
+                href="/inventory/stock-movements"
+                className="flex items-center gap-2 px-4 py-2 bg-white border border-[#BFD5E0] text-[#1B4353] text-sm font-medium rounded-lg hover:bg-[#E2EFF5]/60 transition-colors"
+              >
+                <ArrowLeftRight size={15} />
+                Stock In / Out
+              </Link>
             )}
             <button 
               onClick={() => activeTab === 'medicine' ? loadMedicines() : loadProducts()}
@@ -1428,8 +1422,8 @@ export default function InventoryPage() {
                     <ArrowLeftRight size={18} />
                   </div>
                   <div>
-                    <h3 className="text-lg font-bold text-slate-900 tracking-tight">Record Stock Movement</h3>
-                    <p className="text-xs text-slate-500 mt-0.5">Stock-in, stock-out, adjustment, or damage tracking</p>
+                    <h3 className="text-lg font-bold text-slate-900 tracking-tight">Stock In / Out</h3>
+                    <p className="text-xs text-slate-500 mt-0.5">Record stock movements and view movement history</p>
                   </div>
                 </div>
                 <button
@@ -1441,6 +1435,40 @@ export default function InventoryPage() {
                 </button>
               </div>
 
+              {/* Modal Tabs */}
+              <div className="px-6 pt-4 pb-0">
+                <div className="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200/80 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setMovementModalTab('record')}
+                    className={`px-4 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
+                      movementModalTab === 'record'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-500 hover:text-slate-900'
+                    }`}
+                  >
+                    <ArrowLeftRight size={13} />
+                    Record Stock Movement
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMovementModalTab('history');
+                      loadMovementHistory();
+                    }}
+                    className={`px-4 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
+                      movementModalTab === 'history'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-500 hover:text-slate-900'
+                    }`}
+                  >
+                    <History size={13} />
+                    History
+                  </button>
+                </div>
+              </div>
+
+              {movementModalTab === 'record' ? (
               <form onSubmit={handleSaveMovement} className="p-6 space-y-5">
                 {/* Medicine Select + Live Stock Preview */}
                 <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3.5">
@@ -1640,73 +1668,106 @@ export default function InventoryPage() {
                   </button>
                 </div>
               </form>
+              ) : (() => {
+                const filteredMovements = historyTypeFilter === 'all'
+                  ? movements
+                  : movements.filter((mv: any) => mv.type === historyTypeFilter);
+
+                return (
+                  <div className="p-6 space-y-4">
+                    {/* Movement Type Filter */}
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-2">
+                        Movement Type <span className="text-slate-900">*</span>
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        {[
+                          { id: 'all', label: 'All Types' },
+                          { id: 'in', label: 'Stock In (+)' },
+                          { id: 'out', label: 'Stock Out (-)' },
+                          { id: 'adjustment', label: 'Adjustment (-)' },
+                          { id: 'damaged', label: 'Damaged (-)' },
+                          { id: 'expired', label: 'Expired (-)' },
+                          { id: 'return', label: 'Return (+)' },
+                        ].map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setHistoryTypeFilter(opt.id)}
+                            className={`h-9 px-3.5 rounded-xl border text-xs font-semibold transition-all ${
+                              historyTypeFilter === opt.id
+                                ? 'bg-slate-900 border-slate-900 text-white shadow-xs'
+                                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* History Table */}
+                    <div className="border border-slate-200 rounded-xl overflow-hidden max-h-[380px] overflow-y-auto">
+                      {loadingHistory ? (
+                        <p className="text-center py-10 text-sm text-slate-400">Loading history...</p>
+                      ) : filteredMovements.length === 0 ? (
+                        <p className="text-center py-10 text-sm text-slate-400">
+                          No stock movements found for this filter.
+                        </p>
+                      ) : (
+                        <table className="w-full text-sm">
+                          <thead className="bg-slate-50 sticky top-0">
+                            <tr className="border-b border-slate-200 text-left text-xs text-slate-500 uppercase">
+                              <th className="py-2.5 px-3">Date</th>
+                              <th className="py-2.5 px-3">Medicine</th>
+                              <th className="py-2.5 px-3">Type</th>
+                              <th className="py-2.5 px-3">Qty</th>
+                              <th className="py-2.5 px-3">Stock</th>
+                              <th className="py-2.5 px-3">Reason</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {filteredMovements.map((mv: any) => (
+                              <tr key={mv._id} className="hover:bg-slate-50">
+                                <td className="py-2.5 px-3 text-xs text-slate-500 whitespace-nowrap">
+                                  {new Date(mv.date || mv.createdAt).toLocaleDateString()}
+                                </td>
+                                <td className="py-2.5 px-3 font-medium text-slate-800">
+                                  {mv.medicineId?.name || 'Medicine'}
+                                </td>
+                                <td className="py-2.5 px-3">
+                                  <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 capitalize">
+                                    {mv.type}
+                                  </span>
+                                </td>
+                                <td className="py-2.5 px-3 font-mono text-slate-800">{mv.quantity}</td>
+                                <td className="py-2.5 px-3 font-mono text-xs text-slate-600 whitespace-nowrap">
+                                  {mv.previousStock} → {mv.newStock}
+                                </td>
+                                <td className="py-2.5 px-3 text-xs text-slate-600">{mv.reason}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
+                    </div>
+
+                    <div className="flex justify-end pt-2 border-t border-slate-200">
+                      <button
+                        type="button"
+                        onClick={() => setShowMovementModal(false)}
+                        className="h-11 px-5 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl transition-colors"
+                      >
+                        Close
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         );
       })()}
-
-      {/* Stock Movement History Modal */}
-      {showHistoryModal && (
-        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200">
-              <div>
-                <h3 className="text-base font-bold text-slate-900">Stock Movement History</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Recent stock-in, stock-out, adjustments, and damage logs</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowHistoryModal(false)}
-                className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-500"
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-5">
-              {loadingHistory ? (
-                <p className="text-center py-8 text-sm text-slate-400">Loading history...</p>
-              ) : movements.length === 0 ? (
-                <p className="text-center py-8 text-sm text-slate-400">No stock movements recorded yet.</p>
-              ) : (
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-200 text-left text-xs text-slate-500 uppercase">
-                      <th className="py-2 pr-3">Date</th>
-                      <th className="py-2 pr-3">Medicine</th>
-                      <th className="py-2 pr-3">Type</th>
-                      <th className="py-2 pr-3">Qty</th>
-                      <th className="py-2 pr-3">Stock</th>
-                      <th className="py-2">Reason</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {movements.map((mv: any) => (
-                      <tr key={mv._id}>
-                        <td className="py-2.5 pr-3 text-xs text-slate-500 whitespace-nowrap">
-                          {new Date(mv.date || mv.createdAt).toLocaleDateString()}
-                        </td>
-                        <td className="py-2.5 pr-3 font-medium text-slate-800">
-                          {mv.medicineId?.name || 'Medicine'}
-                        </td>
-                        <td className="py-2.5 pr-3">
-                          <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 capitalize">
-                            {mv.type}
-                          </span>
-                        </td>
-                        <td className="py-2.5 pr-3 font-mono text-slate-800">{mv.quantity}</td>
-                        <td className="py-2.5 pr-3 font-mono text-xs text-slate-600">
-                          {mv.previousStock} → {mv.newStock}
-                        </td>
-                        <td className="py-2.5 text-xs text-slate-600">{mv.reason}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </AppLayout>
   );
 }

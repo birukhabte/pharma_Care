@@ -56,16 +56,31 @@ function OverviewStat({ value, label, icon, iconBg, highlight }: OverviewStatPro
 
 export default function DashboardMetrics({
   onMetricsLoaded,
+  initialData,
+  externalLoading,
 }: {
   onMetricsLoaded?: (data: DashboardMetricsData) => void;
+  initialData?: DashboardMetricsData | null;
+  externalLoading?: boolean;
 }) {
   const { t } = useTranslation();
-  const [metrics, setMetrics] = useState<DashboardMetricsData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [metrics, setMetrics] = useState<DashboardMetricsData | null>(initialData ?? null);
+  const [loading, setLoading] = useState(externalLoading ?? !initialData);
+
+  const isControlled = initialData !== undefined || externalLoading !== undefined;
 
   useEffect(() => {
+    if (isControlled) {
+      if (initialData !== undefined) {
+        setMetrics(initialData);
+      }
+      if (externalLoading !== undefined) {
+        setLoading(externalLoading);
+      }
+      return;
+    }
     loadMetrics();
-  }, []);
+  }, [isControlled, initialData, externalLoading]);
 
   const loadMetrics = async () => {
     try {

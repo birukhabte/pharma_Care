@@ -10,7 +10,7 @@ const nextConfig = {
 		root: __dirname,
 	},
 	experimental: {
-		optimizePackageImports: ['lucide-react'],
+		optimizePackageImports: ['lucide-react', 'recharts'],
 	},
 	productionBrowserSourceMaps: false,
 	poweredByHeader: false,

@@ -3,6 +3,7 @@ const router = express.Router();
 const Order = require('../models/Order');
 const Medicine = require('../models/Medicine');
 const Product = require('../models/Product');
+const StockMovement = require('../models/StockMovement');
 const authenticate = require('../middleware/auth');
 const { checkPermission, requireRole } = require('../middleware/rbac');
 const notificationService = require('../services/notificationService');
@@ -62,61 +63,86 @@ router.get('/analytics', authenticate, checkPermission('reports', 'read'), async
     
     console.log('📊 Sales analytics query:', { start, end, groupBy });
     
-    // Get completed orders in date range
-    const orders = await Order.find({
-      status: 'completed',
-      completedAt: {
-        $gte: start,
-        $lte: end
-      }
-    }).sort({ completedAt: 1 });
-    
-    console.log(`📊 Found ${orders.length} completed orders`);
-    
-    // Group orders by date
-    const salesByDate = {};
-    const paymentMethods = { cash: 0, card: 0, mobile: 0 };
-    const cashierPerformance = {};
-    
-    orders.forEach(order => {
-      const dateKey = order.completedAt.toISOString().split('T')[0];
-      
-      if (!salesByDate[dateKey]) {
-        salesByDate[dateKey] = {
-          date: dateKey,
-          revenue: 0,
-          transactions: 0,
-          items: 0
-        };
-      }
-      
-      salesByDate[dateKey].revenue += order.total;
-      salesByDate[dateKey].transactions += 1;
-      salesByDate[dateKey].items += order.items.reduce((sum, item) => sum + item.quantity, 0);
-      
-      // Payment methods
-      if (order.paymentMethod) {
-        paymentMethods[order.paymentMethod] += order.total;
-      }
-      
-      // Cashier performance
-      if (order.completedBy) {
-        if (!cashierPerformance[order.completedBy]) {
-          cashierPerformance[order.completedBy] = {
-            name: order.completedBy,
-            revenue: 0,
-            transactions: 0
-          };
+    // Aggregate completed orders directly in MongoDB to avoid loading full documents into Node memory
+    const [facetResult] = await Order.aggregate([
+      {
+        $match: {
+          status: 'completed',
+          completedAt: { $gte: start, $lte: end }
         }
-        cashierPerformance[order.completedBy].revenue += order.total;
-        cashierPerformance[order.completedBy].transactions += 1;
+      },
+      {
+        $facet: {
+          salesByDate: [
+            {
+              $group: {
+                _id: { $dateToString: { format: '%Y-%m-%d', date: '$completedAt', timezone: 'UTC' } },
+                revenue: { $sum: '$total' },
+                transactions: { $sum: 1 },
+                items: { $sum: { $sum: '$items.quantity' } }
+              }
+            }
+          ],
+          paymentMethods: [
+            { $match: { paymentMethod: { $ne: null } } },
+            {
+              $group: {
+                _id: '$paymentMethod',
+                amount: { $sum: '$total' }
+              }
+            }
+          ],
+          cashierPerformance: [
+            { $match: { completedBy: { $ne: null } } },
+            {
+              $group: {
+                _id: '$completedBy',
+                revenue: { $sum: '$total' },
+                transactions: { $sum: 1 }
+              }
+            },
+            { $project: { _id: 0, name: '$_id', revenue: 1, transactions: 1 } }
+          ],
+          summary: [
+            {
+              $group: {
+                _id: null,
+                totalRevenue: { $sum: '$total' },
+                totalTransactions: { $sum: 1 }
+              }
+            }
+          ]
+        }
       }
-    });
-    
-    // Convert to arrays and fill missing dates
+    ]);
+
+    const salesByDate = {};
+    for (const row of facetResult?.salesByDate || []) {
+      salesByDate[row._id] = {
+        date: row._id,
+        revenue: row.revenue || 0,
+        transactions: row.transactions || 0,
+        items: row.items || 0
+      };
+    }
+
+    const paymentMethods = { cash: 0, card: 0, mobile: 0 };
+    for (const row of facetResult?.paymentMethods || []) {
+      if (row._id in paymentMethods) {
+        paymentMethods[row._id] = row.amount || 0;
+      }
+    }
+
+    const cashierPerformance = facetResult?.cashierPerformance || [];
+    const summaryRow = facetResult?.summary?.[0] || { totalRevenue: 0, totalTransactions: 0 };
+    const totalRevenue = summaryRow.totalRevenue || 0;
+    const totalTransactions = summaryRow.totalTransactions || 0;
+    const avgOrderValue = totalTransactions > 0 ? totalRevenue / totalTransactions : 0;
+
+    // Fill missing dates
     const salesData = [];
     const currentDate = new Date(start);
-    
+
     while (currentDate <= end) {
       const dateKey = currentDate.toISOString().split('T')[0];
       salesData.push(salesByDate[dateKey] || {
@@ -127,12 +153,7 @@ router.get('/analytics', authenticate, checkPermission('reports', 'read'), async
       });
       currentDate.setUTCDate(currentDate.getUTCDate() + 1);
     }
-    
-    // Calculate totals
-    const totalRevenue = orders.reduce((sum, order) => sum + order.total, 0);
-    const totalTransactions = orders.length;
-    const avgOrderValue = totalTransactions > 0 ? totalRevenue / totalTransactions : 0;
-    
+
     // Calculate payment method percentages
     const totalPayments = Object.values(paymentMethods).reduce((sum, amount) => sum + amount, 0);
     const paymentMethodsWithPercentage = Object.entries(paymentMethods).map(([method, amount]) => ({
@@ -140,7 +161,7 @@ router.get('/analytics', authenticate, checkPermission('reports', 'read'), async
       amount,
       percentage: totalPayments > 0 ? (amount / totalPayments) * 100 : 0
     }));
-    
+
     res.json({
       summary: {
         totalRevenue,
@@ -150,7 +171,7 @@ router.get('/analytics', authenticate, checkPermission('reports', 'read'), async
       },
       salesData,
       paymentMethods: paymentMethodsWithPercentage,
-      cashierPerformance: Object.values(cashierPerformance)
+      cashierPerformance
     });
   } catch (error) {
     console.error('❌ Error getting sales analytics:', error);
@@ -573,6 +594,71 @@ router.post('/:id/cancel', authenticate, requireRole('admin', 'pharmacist', 'cas
     res.json({
       message: 'Order cancelled successfully',
       order
+    });
+  } catch (error) {
+    res.status(400).json({ message: error.message });
+  }
+});
+
+// Return / refund completed order and restore stock
+router.post('/:id/return', authenticate, requireRole('admin', 'pharmacist', 'cashier'), async (req, res) => {
+  try {
+    const reason = String(req.body?.reason || 'Customer return').trim();
+    const returnedOrder = await Order.findOneAndUpdate(
+      { _id: req.params.id, status: 'completed' },
+      {
+        $set: {
+          status: 'returned',
+          returnedBy: req.user.fullName,
+          returnedAt: new Date(),
+          returnReason: reason
+        }
+      },
+      { new: true }
+    );
+
+    if (!returnedOrder) {
+      return res.status(400).json({ message: 'Only completed orders can be returned' });
+    }
+
+    for (const item of returnedOrder.items || []) {
+      const qty = Number(item.quantity) || 0;
+      if (!item.medicineId || qty <= 0) continue;
+
+      const medicine = await Medicine.findById(item.medicineId);
+      if (medicine) {
+        const previousStock = medicine.stockQty;
+        const newStock = previousStock + qty;
+        medicine.stockQty = newStock;
+        medicine.status = newStock === 0
+          ? 'out_of_stock'
+          : newStock <= medicine.reorderLevel
+            ? 'low_stock'
+            : 'active';
+        await medicine.save();
+
+        await StockMovement.create({
+          medicineId: medicine._id,
+          type: 'return',
+          quantity: qty,
+          previousStock,
+          newStock,
+          reason: `Order ${returnedOrder.orderNumber} returned: ${reason}`,
+          referenceType: 'return',
+          referenceId: returnedOrder._id,
+          referenceNumber: returnedOrder.orderNumber,
+          performedBy: req.user.id
+        });
+      } else {
+        await Product.findByIdAndUpdate(item.medicineId, {
+          $inc: { currentStock: qty }
+        });
+      }
+    }
+
+    res.json({
+      message: 'Order returned and inventory restored',
+      order: returnedOrder
     });
   } catch (error) {
     res.status(400).json({ message: error.message });

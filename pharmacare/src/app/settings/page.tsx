@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import AppLayout from '@/components/AppLayout';
 import { useTranslation } from '@/i18n';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
+import { api } from '@/lib/api';
 import {
   Settings,
   Building2,
@@ -13,6 +14,8 @@ import {
   Printer,
   Mail,
   DollarSign,
+  Percent,
+  Plus,
   Clock,
   Users,
   FileText,
@@ -89,7 +92,7 @@ interface PrintSettings {
   includeLogo: boolean;
 }
 
-type SettingsTab = 'pharmacy' | 'notifications' | 'security' | 'business' | 'print' | 'backup';
+type SettingsTab = 'pharmacy' | 'tax' | 'notifications' | 'security' | 'business' | 'print' | 'backup';
 
 export default function SettingsPage() {
   const { t, locale } = useTranslation();
@@ -174,17 +177,116 @@ export default function SettingsPage() {
     includeLogo: true,
   });
 
+  // Tax Configuration
+  const [taxSettings, setTaxSettings] = useState<{
+    taxEnabled: boolean;
+    taxName: string;
+    taxRate: number;
+    taxIncluded: boolean;
+    taxId: string;
+    taxes: Array<{
+      _id?: string;
+      name: string;
+      rate: number;
+      appliesTo: 'all' | 'medicine' | 'non-medicine';
+      includedInPrice: boolean;
+      isActive: boolean;
+    }>;
+  }>({
+    taxEnabled: true,
+    taxName: 'VAT',
+    taxRate: 15,
+    taxIncluded: false,
+    taxId: '',
+    taxes: [
+      { name: 'VAT', rate: 15, appliesTo: 'all', includedInPrice: false, isActive: true },
+    ],
+  });
+  const [newTax, setNewTax] = useState<{
+    name: string;
+    rate: string;
+    appliesTo: 'all' | 'medicine' | 'non-medicine';
+    includedInPrice: boolean;
+  }>({
+    name: '',
+    rate: '',
+    appliesTo: 'all',
+    includedInPrice: false,
+  });
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    api.getSettings()
+      .then((s) => {
+        if (!s) return;
+        const loadedTaxes = Array.isArray(s.taxes) && s.taxes.length > 0
+          ? s.taxes
+          : [
+              {
+                name: s.taxName || 'VAT',
+                rate: Number(s.taxRate ?? 15),
+                appliesTo: 'all' as const,
+                includedInPrice: Boolean(s.taxIncluded),
+                isActive: true,
+              },
+            ];
+        setTaxSettings({
+          taxEnabled: s.taxEnabled !== false,
+          taxName: s.taxName || 'VAT',
+          taxRate: Number(s.taxRate ?? 15),
+          taxIncluded: Boolean(s.taxIncluded),
+          taxId: s.taxId || '',
+          taxes: loadedTaxes,
+        });
+        setBusinessSettings((prev) => ({
+          ...prev,
+          currency: s.currency || prev.currency,
+          taxRate: Number(s.taxRate ?? prev.taxRate),
+        }));
+        setPharmacySettings((prev) => ({
+          ...prev,
+          name: s.pharmacyName || prev.name,
+          taxId: s.taxId || prev.taxId,
+          phone: s.phone || prev.phone,
+          email: s.email || prev.email,
+          website: s.website || prev.website,
+        }));
+      })
+      .catch(() => {});
+  }, []);
+
   const showNotification = (type: 'success' | 'error', message: string) => {
     setNotification({ type, message });
     setTimeout(() => setNotification(null), 3000);
   };
 
-  const handleSave = () => {
-    // Simulate API call
-    setTimeout(() => {
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const primaryTax = taxSettings.taxes.find((t) => t.isActive) || taxSettings.taxes[0];
+      const saved = await api.updateSettings({
+        pharmacyName: pharmacySettings.name,
+        taxId: taxSettings.taxId || pharmacySettings.taxId,
+        phone: pharmacySettings.phone,
+        email: pharmacySettings.email,
+        website: pharmacySettings.website,
+        currency: businessSettings.currency,
+        taxEnabled: taxSettings.taxEnabled,
+        taxName: primaryTax?.name || taxSettings.taxName.trim() || 'VAT',
+        taxRate: Number(primaryTax?.rate ?? taxSettings.taxRate) || 0,
+        taxIncluded: Boolean(primaryTax?.includedInPrice ?? taxSettings.taxIncluded),
+        taxes: taxSettings.taxes,
+      });
+      if (Array.isArray(saved?.taxes)) {
+        setTaxSettings((prev) => ({ ...prev, taxes: saved.taxes }));
+      }
       showNotification('success', t('settings.messages.saved'));
       setHasChanges(false);
-    }, 500);
+    } catch (error: any) {
+      showNotification('error', error?.message || 'Failed to save settings');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleReset = () => {
@@ -213,6 +315,7 @@ export default function SettingsPage() {
 
   const tabs = [
     { id: 'pharmacy' as SettingsTab, label: t('settings.tabs.pharmacy'), icon: <Building2 size={16} /> },
+    { id: 'tax' as SettingsTab, label: 'Tax Configuration', icon: <Percent size={16} /> },
     { id: 'notifications' as SettingsTab, label: t('settings.tabs.notifications'), icon: <Bell size={16} /> },
     { id: 'security' as SettingsTab, label: t('settings.tabs.security'), icon: <Shield size={16} /> },
     { id: 'business' as SettingsTab, label: t('settings.tabs.business'), icon: <DollarSign size={16} /> },
@@ -241,11 +344,11 @@ export default function SettingsPage() {
             )}
             <button
               onClick={handleSave}
-              disabled={!hasChanges}
+              disabled={!hasChanges || saving}
               className="flex items-center gap-2 px-4 py-2.5 bg-green-600 hover:bg-green-700 disabled:bg-slate-200 disabled:text-slate-400 text-white text-sm font-medium rounded-lg transition-colors"
             >
               <Save size={16} />
-              {t('settings.saveChanges')}
+              {saving ? 'Saving...' : t('settings.saveChanges')}
             </button>
           </div>
         </div>
@@ -423,6 +526,264 @@ export default function SettingsPage() {
                     <p className="text-xs text-slate-400">{t('settings.pharmacy.logoHint')}</p>
                   </div>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* Tax Configuration Tab */}
+          {activeTab === 'tax' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-bold text-slate-800">Tax Configuration</h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Add and manage multiple tax types (VAT, TOT, Excise, Exempt) applied in Sales / POS
+                </p>
+              </div>
+
+              {/* Enable Tax Toggle & TIN */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="flex items-center justify-between p-4 rounded-xl border border-slate-200 bg-slate-50/60">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-800">Enable Tax Calculation</p>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Apply active tax rules automatically on Sales / POS
+                    </p>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={taxSettings.taxEnabled}
+                      onChange={(e) => {
+                        setTaxSettings({ ...taxSettings, taxEnabled: e.target.checked });
+                        setHasChanges(true);
+                      }}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-slate-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#1B4353]"></div>
+                  </label>
+                </div>
+
+                <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/60">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Tax Registration / TIN
+                  </label>
+                  <input
+                    type="text"
+                    value={taxSettings.taxId}
+                    onChange={(e) => {
+                      setTaxSettings({ ...taxSettings, taxId: e.target.value });
+                      setPharmacySettings((prev) => ({ ...prev, taxId: e.target.value }));
+                      setHasChanges(true);
+                    }}
+                    placeholder="e.g. TIN-0012345678"
+                    className="w-full h-10 px-3 text-sm font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1B4353]/20 focus:border-[#1B4353]"
+                  />
+                </div>
+              </div>
+
+              {/* Add New Tax Type */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-3">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Add Tax Type
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                  <div className="sm:col-span-4">
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Tax Name *</label>
+                    <input
+                      type="text"
+                      value={newTax.name}
+                      onChange={(e) => setNewTax({ ...newTax, name: e.target.value })}
+                      placeholder="e.g. VAT, TOT, Excise"
+                      className="w-full h-10 px-3 text-sm bg-white border border-slate-200 rounded-lg"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Rate (%) *</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step="0.01"
+                      value={newTax.rate}
+                      onChange={(e) => setNewTax({ ...newTax, rate: e.target.value })}
+                      placeholder="15"
+                      className="w-full h-10 px-3 text-sm bg-white border border-slate-200 rounded-lg"
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Applies To</label>
+                    <select
+                      value={newTax.appliesTo}
+                      onChange={(e) => setNewTax({ ...newTax, appliesTo: e.target.value as any })}
+                      className="w-full h-10 px-3 text-sm bg-white border border-slate-200 rounded-lg"
+                    >
+                      <option value="all">All Items</option>
+                      <option value="medicine">Medicines Only</option>
+                      <option value="non-medicine">Other Products</option>
+                    </select>
+                  </div>
+                  <div className="sm:col-span-3 flex items-center gap-2">
+                    <select
+                      value={newTax.includedInPrice ? 'inclusive' : 'exclusive'}
+                      onChange={(e) => setNewTax({ ...newTax, includedInPrice: e.target.value === 'inclusive' })}
+                      className="flex-1 h-10 px-2.5 text-xs bg-white border border-slate-200 rounded-lg"
+                    >
+                      <option value="exclusive">Exclusive</option>
+                      <option value="inclusive">Inclusive</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const rateNum = Number(newTax.rate);
+                        if (!newTax.name.trim() || !Number.isFinite(rateNum) || rateNum < 0 || rateNum > 100) {
+                          showNotification('error', 'Enter a valid tax name and rate (0-100%)');
+                          return;
+                        }
+                        setTaxSettings((prev) => ({
+                          ...prev,
+                          taxes: [
+                            ...prev.taxes,
+                            {
+                              name: newTax.name.trim(),
+                              rate: rateNum,
+                              appliesTo: newTax.appliesTo,
+                              includedInPrice: newTax.includedInPrice,
+                              isActive: true,
+                            },
+                          ],
+                        }));
+                        setNewTax({ name: '', rate: '', appliesTo: 'all', includedInPrice: false });
+                        setHasChanges(true);
+                      }}
+                      className="h-10 px-3.5 bg-[#1B4353] hover:bg-[#153542] text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1 flex-shrink-0"
+                    >
+                      <Plus size={14} />
+                      Add
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Configured Tax Types Table */}
+              <div className="border border-slate-200 rounded-xl overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-left text-xs text-slate-500 uppercase">
+                    <tr>
+                      <th className="py-3 px-4">Tax Name</th>
+                      <th className="py-3 px-4">Rate (%)</th>
+                      <th className="py-3 px-4">Applies To</th>
+                      <th className="py-3 px-4">Mode</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4 text-right">Remove</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {taxSettings.taxes.map((tax, idx) => (
+                      <tr key={tax._id || `${tax.name}-${idx}`} className="hover:bg-slate-50">
+                        <td className="py-2.5 px-4 font-semibold text-slate-800">{tax.name}</td>
+                        <td className="py-2.5 px-4 font-mono text-slate-700">{tax.rate}%</td>
+                        <td className="py-2.5 px-4 text-xs text-slate-600 capitalize">
+                          {tax.appliesTo === 'all' ? 'All Items' : tax.appliesTo === 'medicine' ? 'Medicines Only' : 'Other Products'}
+                        </td>
+                        <td className="py-2.5 px-4 text-xs text-slate-600">
+                          {tax.includedInPrice ? 'Inclusive' : 'Exclusive'}
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTaxSettings((prev) => ({
+                                ...prev,
+                                taxes: prev.taxes.map((item, i) =>
+                                  i === idx ? { ...item, isActive: !item.isActive } : item
+                                ),
+                              }));
+                              setHasChanges(true);
+                            }}
+                            className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                              tax.isActive
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : 'bg-slate-200 text-slate-600'
+                            }`}
+                          >
+                            {tax.isActive ? 'Active' : 'Inactive'}
+                          </button>
+                        </td>
+                        <td className="py-2.5 px-4 text-right">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTaxSettings((prev) => ({
+                                ...prev,
+                                taxes: prev.taxes.filter((_, i) => i !== idx),
+                              }));
+                              setHasChanges(true);
+                            }}
+                            className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg"
+                            title="Remove tax type"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Live Tax Calculation Preview */}
+              {(() => {
+                const activeTaxes = taxSettings.taxEnabled
+                  ? taxSettings.taxes.filter((t) => t.isActive && t.rate > 0)
+                  : [];
+                const exclusiveTotal = activeTaxes
+                  .filter((t) => !t.includedInPrice)
+                  .reduce((sum, t) => sum + (100 * t.rate) / 100, 0);
+
+                return (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2 text-sm">
+                    <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Live Calculation Preview (on {businessSettings.currency} 100.00)
+                    </p>
+                    <div className="flex justify-between text-slate-600">
+                      <span>Subtotal</span>
+                      <span className="font-mono">{businessSettings.currency} 100.00</span>
+                    </div>
+                    {activeTaxes.map((t, i) => {
+                      const amt = t.includedInPrice
+                        ? 100 - 100 / (1 + t.rate / 100)
+                        : (100 * t.rate) / 100;
+                      return (
+                        <div key={`preview-${i}`} className="flex justify-between text-slate-600">
+                          <span>
+                            {t.name} ({t.rate}%{t.includedInPrice ? ' incl.' : ''})
+                          </span>
+                          <span className="font-mono">
+                            {businessSettings.currency} {amt.toFixed(2)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                    <div className="flex justify-between font-bold text-slate-900 pt-2 border-t border-slate-200">
+                      <span>Customer Total</span>
+                      <span className="font-mono">
+                        {businessSettings.currency} {(100 + exclusiveTotal).toFixed(2)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  disabled={saving}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#1B4353] hover:bg-[#153542] text-white text-sm font-semibold rounded-xl transition-colors disabled:opacity-50"
+                >
+                  <Save size={16} />
+                  {saving ? 'Saving...' : 'Save Tax Configuration'}
+                </button>
               </div>
             </div>
           )}

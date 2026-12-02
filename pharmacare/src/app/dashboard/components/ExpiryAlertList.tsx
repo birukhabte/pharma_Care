@@ -5,14 +5,30 @@ import { Clock, AlertTriangle, ChevronRight } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useTranslation } from '@/i18n';
 
-export default function ExpiryAlertList() {
-  const [expiryAlerts, setExpiryAlerts] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+export default function ExpiryAlertList({
+  initialAlerts,
+  externalLoading,
+}: {
+  initialAlerts?: any[] | null;
+  externalLoading?: boolean;
+}) {
+  const [expiryAlerts, setExpiryAlerts] = useState<any[]>(initialAlerts ?? []);
+  const [loading, setLoading] = useState(externalLoading ?? !initialAlerts);
   const { t } = useTranslation();
+  const isControlled = initialAlerts !== undefined || externalLoading !== undefined;
 
   useEffect(() => {
+    if (isControlled) {
+      if (initialAlerts) {
+        setExpiryAlerts(initialAlerts);
+      }
+      if (externalLoading !== undefined) {
+        setLoading(externalLoading);
+      }
+      return;
+    }
     loadExpiryAlerts();
-  }, []);
+  }, [isControlled, initialAlerts, externalLoading]);
 
   const loadExpiryAlerts = async () => {
     try {

@@ -41,13 +41,29 @@ function CustomTooltip({ active, payload, label }: CustomTooltipProps) {
   );
 }
 
-export default function TopMedicinesChart() {
-  const [categories, setCategories] = useState<CategoryStockPoint[]>([]);
-  const [loading, setLoading] = useState(true);
+export default function TopMedicinesChart({
+  initialCategories,
+  externalLoading,
+}: {
+  initialCategories?: CategoryStockPoint[] | null;
+  externalLoading?: boolean;
+}) {
+  const [categories, setCategories] = useState<CategoryStockPoint[]>(initialCategories ?? []);
+  const [loading, setLoading] = useState(externalLoading ?? !initialCategories);
+  const isControlled = initialCategories !== undefined || externalLoading !== undefined;
 
   useEffect(() => {
+    if (isControlled) {
+      if (initialCategories) {
+        setCategories(initialCategories);
+      }
+      if (externalLoading !== undefined) {
+        setLoading(externalLoading);
+      }
+      return;
+    }
     loadInventoryByCategory();
-  }, []);
+  }, [isControlled, initialCategories, externalLoading]);
 
   const loadInventoryByCategory = async () => {
     try {

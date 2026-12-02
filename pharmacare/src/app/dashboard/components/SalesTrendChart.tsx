@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   AreaChart,
   Area,
@@ -43,15 +43,34 @@ function CustomTooltip({ active, payload, label }: CustomTooltipProps) {
   );
 }
 
-export default function SalesTrendChart() {
+export default function SalesTrendChart({
+  initialSalesData,
+  externalLoading,
+}: {
+  initialSalesData?: Array<{ date: string; revenue: number; transactions?: number }> | null;
+  externalLoading?: boolean;
+}) {
   const [range, setRange] = useState<'7d' | '30d'>('7d');
-  const [monthlyPoints, setMonthlyPoints] = useState<TrendPoint[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [rawSalesData, setRawSalesData] = useState<Array<{ date: string; revenue: number; transactions?: number }>>(
+    initialSalesData ?? []
+  );
+  const [loading, setLoading] = useState(externalLoading ?? !initialSalesData);
   const { t, locale } = useTranslation();
 
+  const isControlled = initialSalesData !== undefined || externalLoading !== undefined;
+
   useEffect(() => {
+    if (isControlled) {
+      if (initialSalesData) {
+        setRawSalesData(initialSalesData);
+      }
+      if (externalLoading !== undefined) {
+        setLoading(externalLoading);
+      }
+      return;
+    }
     loadSalesTrend();
-  }, [locale]);
+  }, [isControlled, initialSalesData, externalLoading]);
 
   const loadSalesTrend = async () => {
     setLoading(true);
@@ -66,40 +85,55 @@ export default function SalesTrendChart() {
         groupBy: 'day',
       });
 
-      const salesData = response?.salesData || [];
-      const formatted: TrendPoint[] = salesData.map((d: { date: string; revenue: number; transactions?: number }) => {
-        const dt = new Date(`${d.date.split('T')[0]}T12:00:00`);
-        const label = dt.toLocaleDateString(locale === 'am' ? 'am-ET' : 'en-US', {
-          month: 'short',
-          day: 'numeric',
-        });
-        return {
-          day: label,
-          revenue: Number(d.revenue) || 0,
-          transactions: d.transactions || 0,
-        };
-      });
-      setMonthlyPoints(formatted);
+      setRawSalesData(response?.salesData || []);
     } catch {
       try {
         const fallback = await api.getSalesTrend();
         const trendData = fallback.trend || fallback || [];
-        setMonthlyPoints(trendData);
+        setRawSalesData(trendData);
       } catch (err) {
         console.error('Failed to load revenue trend:', err);
-        setMonthlyPoints([]);
+        setRawSalesData([]);
       }
     } finally {
       setLoading(false);
     }
   };
 
-  const weeklyPoints = monthlyPoints.slice(-7);
+  const monthlyPoints = useMemo<TrendPoint[]>(() => {
+    return rawSalesData.map((d: any) => {
+      if (d.day && !d.date) {
+        return { day: d.day, revenue: Number(d.revenue) || 0, transactions: d.transactions || 0 };
+      }
+      const dt = new Date(`${String(d.date).split('T')[0]}T12:00:00`);
+      const label = dt.toLocaleDateString(locale === 'am' ? 'am-ET' : 'en-US', {
+        month: 'short',
+        day: 'numeric',
+      });
+      return {
+        day: label,
+        revenue: Number(d.revenue) || 0,
+        transactions: d.transactions || 0,
+      };
+    });
+  }, [rawSalesData, locale]);
+
+  const weeklyPoints = useMemo(() => monthlyPoints.slice(-7), [monthlyPoints]);
   const data = range === '7d' ? weeklyPoints : monthlyPoints;
-  const weeklyTotal = weeklyPoints.reduce((sum, p) => sum + p.revenue, 0);
-  const weeklyTxns = weeklyPoints.reduce((sum, p) => sum + (p.transactions || 0), 0);
-  const monthlyTotal = monthlyPoints.reduce((sum, p) => sum + p.revenue, 0);
-  const monthlyTxns = monthlyPoints.reduce((sum, p) => sum + (p.transactions || 0), 0);
+  const { weeklyTotal, weeklyTxns } = useMemo(
+    () => ({
+      weeklyTotal: weeklyPoints.reduce((sum, p) => sum + p.revenue, 0),
+      weeklyTxns: weeklyPoints.reduce((sum, p) => sum + (p.transactions || 0), 0),
+    }),
+    [weeklyPoints]
+  );
+  const { monthlyTotal, monthlyTxns } = useMemo(
+    () => ({
+      monthlyTotal: monthlyPoints.reduce((sum, p) => sum + p.revenue, 0),
+      monthlyTxns: monthlyPoints.reduce((sum, p) => sum + (p.transactions || 0), 0),
+    }),
+    [monthlyPoints]
+  );
 
   return (
     <div className="bg-white rounded-2xl border border-[#D4E3EB] p-5 shadow-xs h-full flex flex-col">

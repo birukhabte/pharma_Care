@@ -199,6 +199,56 @@ class ApiClient {
   }
 
   // Dashboard
+  private dashboardSummaryCache: { data: any; timestamp: number } | null = null;
+  private dashboardSummaryInFlight: Promise<any> | null = null;
+  private static readonly DASHBOARD_CACHE_TTL_MS = 30_000;
+
+  getCachedDashboardSummary(): any | null {
+    if (this.dashboardSummaryCache && Date.now() - this.dashboardSummaryCache.timestamp < ApiClient.DASHBOARD_CACHE_TTL_MS) {
+      return this.dashboardSummaryCache.data;
+    }
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = sessionStorage.getItem('pharmacare_dashboard_summary');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Date.now() - parsed.timestamp < ApiClient.DASHBOARD_CACHE_TTL_MS) {
+            this.dashboardSummaryCache = parsed;
+            return parsed.data;
+          }
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    return null;
+  }
+
+  async getDashboardSummary(forceRefresh = false) {
+    if (!forceRefresh && this.dashboardSummaryInFlight) {
+      return this.dashboardSummaryInFlight;
+    }
+
+    this.dashboardSummaryInFlight = this.request('/dashboard/summary')
+      .then((data) => {
+        const entry = { data, timestamp: Date.now() };
+        this.dashboardSummaryCache = entry;
+        if (typeof window !== 'undefined') {
+          try {
+            sessionStorage.setItem('pharmacare_dashboard_summary', JSON.stringify(entry));
+          } catch {
+            // Ignore quota errors
+          }
+        }
+        return data;
+      })
+      .finally(() => {
+        this.dashboardSummaryInFlight = null;
+      });
+
+    return this.dashboardSummaryInFlight;
+  }
+
   async getDashboardMetrics() {
     return this.request('/dashboard/metrics');
   }
@@ -599,6 +649,18 @@ class ApiClient {
   async deletePublicItem(id: string) {
     return this.request(`/public-content/${id}`, {
       method: 'DELETE',
+    });
+  }
+
+  // Settings
+  async getSettings() {
+    return this.request('/settings');
+  }
+
+  async updateSettings(data: Record<string, unknown>) {
+    return this.request('/settings', {
+      method: 'PUT',
+      body: JSON.stringify(data),
     });
   }
 }

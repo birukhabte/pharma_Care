@@ -21,10 +21,19 @@ const settingsSchema = new mongoose.Schema({
   website: String,
   logo: String,
 
-  // Business Settings
+  // Business & Tax Settings
   currency: {
     type: String,
     default: 'ETB'
+  },
+  taxEnabled: {
+    type: Boolean,
+    default: true
+  },
+  taxName: {
+    type: String,
+    default: 'VAT',
+    trim: true
   },
   taxRate: {
     type: Number,
@@ -32,6 +41,17 @@ const settingsSchema = new mongoose.Schema({
     min: 0,
     max: 100
   },
+  taxIncluded: {
+    type: Boolean,
+    default: false
+  },
+  taxes: [{
+    name: { type: String, required: true, trim: true },
+    rate: { type: Number, required: true, min: 0, max: 100 },
+    appliesTo: { type: String, enum: ['all', 'medicine', 'non-medicine'], default: 'all' },
+    includedInPrice: { type: Boolean, default: false },
+    isActive: { type: Boolean, default: true }
+  }],
   fiscalYearStart: {
     type: String,
     default: '01-01'

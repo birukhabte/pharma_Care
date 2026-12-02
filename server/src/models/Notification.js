@@ -58,6 +58,7 @@ const notificationSchema = new mongoose.Schema({
 notificationSchema.index({ userId: 1, read: 1 });
 notificationSchema.index({ type: 1 });
 notificationSchema.index({ createdAt: -1 });
+notificationSchema.index({ read: 1, createdAt: -1, priority: 1 });
 
 // TTL index - automatically delete read notifications older than 30 days
 notificationSchema.index({ readAt: 1 }, { expireAfterSeconds: 2592000, partialFilterExpression: { read: true } });

@@ -1,19 +1,45 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import AppLayout from '@/components/AppLayout';
 import DashboardMetrics, { DashboardMetricsData } from './components/DashboardMetrics';
-import SalesTrendChart from './components/SalesTrendChart';
-import TopMedicinesChart from './components/TopMedicinesChart';
 import ExpiryAlertList from './components/ExpiryAlertList';
 import { Bell, Users } from 'lucide-react';
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { useTranslation } from '@/i18n';
+import { api } from '@/lib/api';
+
+const SalesTrendChart = dynamic(() => import('./components/SalesTrendChart'), {
+  ssr: false,
+  loading: () => (
+    <div className="bg-white rounded-2xl border border-[#D4E3EB] p-5 shadow-xs h-full min-h-[360px] animate-pulse" />
+  ),
+});
+
+const TopMedicinesChart = dynamic(() => import('./components/TopMedicinesChart'), {
+  ssr: false,
+  loading: () => (
+    <div className="bg-white rounded-2xl border border-[#D4E3EB] p-5 shadow-xs h-full min-h-[400px] animate-pulse" />
+  ),
+});
+
+const InventoryPieChart = dynamic(() => import('./components/InventoryPieChart'), {
+  ssr: false,
+  loading: () => <div className="w-40 h-36 rounded-xl bg-slate-50 animate-pulse" />,
+});
+
+interface DashboardSummaryResponse {
+  metrics?: DashboardMetricsData | null;
+  inventoryByCategory?: { categories: Array<{ name: string; units: number; items: number }> } | null;
+  expiryAlerts?: any[] | null;
+  salesAnalytics?: { salesData: Array<{ date: string; revenue: number; transactions?: number }> } | null;
+}
 
 export default function DashboardPage() {
   const { t } = useTranslation();
   const [userRole, setUserRole] = useState('');
-  const [metricsData, setMetricsData] = useState<DashboardMetricsData | null>(null);
+  const [summary, setSummary] = useState<DashboardSummaryResponse | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const user = localStorage.getItem('user');
@@ -25,24 +51,51 @@ export default function DashboardPage() {
         // Ignore parse errors
       }
     }
+
+    const cached = api.getCachedDashboardSummary();
+    if (cached) {
+      setSummary(cached);
+      setLoading(false);
+    }
+
+    api
+      .getDashboardSummary()
+      .then((data) => {
+        setSummary(data);
+      })
+      .catch((err) => {
+        console.error('Failed to load dashboard summary:', err);
+      })
+      .finally(() => {
+        setLoading(false);
+      });
   }, []);
 
   const canViewSales = ['admin', 'pharmacist', 'cashier'].includes(userRole);
   const canViewInventory = ['admin', 'pharmacist', 'inventory_manager'].includes(userRole);
   const canViewMetrics = ['admin', 'pharmacist'].includes(userRole);
 
-  const ordersCount = Number(metricsData?.totalOrders || 0);
-  const lowStockCount = Number(metricsData?.lowStockItems || 0);
-  const pieData = [
-    { name: 'Orders Today', value: Math.max(ordersCount, 1), color: '#BACED8' },
-    { name: 'Active Stock Alerts', value: Math.max(lowStockCount, 2), color: '#587D8E' },
-  ];
+  const metricsData = summary?.metrics ?? null;
+
+  const pieData = useMemo(() => {
+    const ordersCount = Number(metricsData?.totalOrders || 0);
+    const lowStockCount = Number(metricsData?.lowStockItems || 0);
+    return [
+      { name: 'Orders Today', value: Math.max(ordersCount, 1), color: '#BACED8' },
+      { name: 'Active Stock Alerts', value: Math.max(lowStockCount, 2), color: '#587D8E' },
+    ];
+  }, [metricsData?.totalOrders, metricsData?.lowStockItems]);
 
   return (
     <AppLayout>
       <div className="space-y-5">
         {/* Top Over View Card (matching reference design) */}
-        {canViewMetrics && <DashboardMetrics onMetricsLoaded={setMetricsData} />}
+        {canViewMetrics && (
+          <DashboardMetrics
+            initialData={metricsData}
+            externalLoading={loading && !metricsData}
+          />
+        )}
 
         {/* Main Bento Grid: Left 8 cols (Users + Pie + Revenue Trend), Right 4 cols (Top Medicines) */}
         {(canViewSales || canViewInventory) && (
@@ -68,25 +121,11 @@ export default function DashboardPage() {
                     <p className="text-sm font-semibold text-[#1B4353] mb-2">Inventory Values</p>
                     <div className="flex flex-col sm:flex-row items-center gap-4">
                       <div className="w-40 h-36 flex-shrink-0">
-                        <ResponsiveContainer width="100%" height={144}>
-                          <PieChart>
-                            <Pie
-                              data={pieData}
-                              dataKey="value"
-                              nameKey="name"
-                              cx="50%"
-                              cy="50%"
-                              outerRadius={58}
-                              strokeWidth={2}
-                              stroke="#ffffff"
-                            >
-                              {pieData.map((entry, idx) => (
-                                <Cell key={idx} fill={entry.color} />
-                              ))}
-                            </Pie>
-                            <Tooltip />
-                          </PieChart>
-                        </ResponsiveContainer>
+                        {loading && !metricsData ? (
+                          <div className="w-40 h-36 rounded-xl bg-slate-50 animate-pulse" />
+                        ) : (
+                          <InventoryPieChart pieData={pieData} />
+                        )}
                       </div>
                       <div className="space-y-2.5 text-xs">
                         {pieData.map((entry) => (
@@ -107,23 +146,41 @@ export default function DashboardPage() {
               {/* Revenue Trend Area Chart */}
               {canViewSales && (
                 <div className="flex-1">
-                  <SalesTrendChart />
+                  <SalesTrendChart
+                    initialSalesData={summary?.salesAnalytics?.salesData ?? null}
+                    externalLoading={loading && !summary?.salesAnalytics}
+                  />
                 </div>
               )}
             </div>
 
             {/* Right Tall Panel: Top Medicines by Sales */}
             <div className="xl:col-span-4">
-              {canViewSales ? <TopMedicinesChart /> : <ExpiryAlertList />}
+              {canViewSales ? (
+                <TopMedicinesChart
+                  initialCategories={summary?.inventoryByCategory?.categories ?? null}
+                  externalLoading={loading && !summary?.inventoryByCategory}
+                />
+              ) : (
+                <ExpiryAlertList
+                  initialAlerts={summary?.expiryAlerts ?? null}
+                  externalLoading={loading && !summary?.expiryAlerts}
+                />
+              )}
             </div>
           </div>
         )}
 
         {/* Expiry / Low Stock Alerts Row */}
-        {canViewSales && canViewInventory && <ExpiryAlertList />}
+        {canViewSales && canViewInventory && (
+          <ExpiryAlertList
+            initialAlerts={summary?.expiryAlerts ?? null}
+            externalLoading={loading && !summary?.expiryAlerts}
+          />
+        )}
 
         {/* Access Restricted Message */}
-        {!canViewMetrics && !canViewSales && !canViewInventory && (
+        {userRole && !canViewMetrics && !canViewSales && !canViewInventory && (
           <div className="bg-white rounded-2xl border border-[#D4E3EB] shadow-xs p-12 text-center">
             <div className="w-16 h-16 bg-[#E2EFF5] rounded-full flex items-center justify-center mx-auto mb-4">
               <Bell size={32} className="text-[#1B4353]" />

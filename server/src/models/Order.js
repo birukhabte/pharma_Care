@@ -52,7 +52,7 @@ const orderSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['pending', 'completed', 'cancelled'],
+    enum: ['pending', 'completed', 'cancelled', 'returned'],
     default: 'pending'
   },
   createdBy: {
@@ -78,6 +78,21 @@ const orderSchema = new mongoose.Schema({
   },
   change: {
     type: Number
+  },
+  cancelledBy: {
+    type: String
+  },
+  cancelledAt: {
+    type: Date
+  },
+  returnedBy: {
+    type: String
+  },
+  returnedAt: {
+    type: Date
+  },
+  returnReason: {
+    type: String
   }
 }, {
   timestamps: true
@@ -97,5 +112,8 @@ orderSchema.pre('save', async function(next) {
   }
   next();
 });
+
+orderSchema.index({ status: 1, completedAt: -1 });
+orderSchema.index({ createdAt: -1 });
 
 module.exports = mongoose.model('Order', orderSchema);

@@ -69,7 +69,7 @@ router.get('/', authMiddleware, checkPermission('medicines', 'read'), async (req
 
     // Use lean() for faster queries and select only needed fields
     const medicines = await Medicine.find(query)
-      .select('name genericName category manufacturer stockQty reorderLevel unitPrice costPrice supplier status dosageForm strength hsnCode gstRate schedule batchNumber productionDate expiryDate createdAt updatedAt')
+      .select('name genericName category manufacturer stockQty reorderLevel unitPrice costPrice supplier status dosageForm strength hsnCode gstRate schedule batchNumber location productionDate expiryDate createdAt updatedAt')
       .sort({ createdAt: -1 })
       .limit(limit * 1)
       .lean()

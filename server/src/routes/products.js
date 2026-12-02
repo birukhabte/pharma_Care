@@ -38,6 +38,27 @@ router.get('/', authenticate, checkPermission('inventory', 'read'), async (req, 
   }
 });
 
+async function generateNextProductSku() {
+  const count = await Product.countDocuments();
+  let seq = count + 1;
+  let sku = `PRD-${String(seq).padStart(4, '0')}`;
+  while (await Product.exists({ sku })) {
+    seq += 1;
+    sku = `PRD-${String(seq).padStart(4, '0')}`;
+  }
+  return { sku };
+}
+
+// Get next auto-generated product SKU
+router.get('/next-codes', authenticate, checkPermission('inventory', 'read'), async (req, res) => {
+  try {
+    const codes = await generateNextProductSku();
+    res.json(codes);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
 // Get product by ID
 router.get('/:id', authenticate, checkPermission('inventory', 'read'), async (req, res) => {
   try {
@@ -54,7 +75,12 @@ router.get('/:id', authenticate, checkPermission('inventory', 'read'), async (re
 // Create product
 router.post('/', authenticate, checkPermission('inventory', 'create'), async (req, res) => {
   try {
-    const product = new Product(req.body);
+    const payload = { ...req.body };
+    if (!payload.sku || !String(payload.sku).trim()) {
+      const { sku } = await generateNextProductSku();
+      payload.sku = sku;
+    }
+    const product = new Product(payload);
     const newProduct = await product.save();
     res.status(201).json(newProduct);
   } catch (error) {

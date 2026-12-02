@@ -253,11 +253,33 @@ export default function InventoryPage() {
     });
   };
 
+  const fillAutoCodes = async (tab: ItemType = activeTab) => {
+    try {
+      if (tab === 'medicine') {
+        const codes = await api.getNextMedicineCodes();
+        setFormData((prev) => ({
+          ...prev,
+          sku: codes?.sku || prev.sku,
+          batchNumber: codes?.batchNumber || prev.batchNumber,
+        }));
+      } else {
+        const codes = await api.getNextProductCodes();
+        setFormData((prev) => ({
+          ...prev,
+          sku: codes?.sku || prev.sku,
+        }));
+      }
+    } catch {
+      // Keep manual entry if offline
+    }
+  };
+
   const openAddModal = () => {
     setEditingItem(null);
     resetForm();
     setAddModalMode('single');
     setShowAddModal(true);
+    fillAutoCodes(activeTab);
   };
 
   const openBulkUploadModal = () => {
@@ -881,20 +903,20 @@ export default function InventoryPage() {
                               <button
                                 type="button"
                                 onClick={() => openEditModal(item)}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#1B4353] bg-[#E2EFF5] hover:bg-[#d2e4ee] rounded-lg transition-colors"
+                                className="p-2 text-[#1B4353] bg-[#E2EFF5] hover:bg-[#d2e4ee] rounded-lg transition-colors"
                                 title="Edit item"
+                                aria-label="Edit item"
                               >
-                                <Pencil size={13} />
-                                Edit
+                                <Pencil size={14} />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setDeletingItem(item)}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-red-700 bg-red-50 hover:bg-red-100 rounded-lg transition-colors"
+                                className="p-2 text-red-700 bg-red-50 hover:bg-red-100 rounded-lg transition-colors"
                                 title="Delete item"
+                                aria-label="Delete item"
                               >
-                                <Trash2 size={13} />
-                                Delete
+                                <Trash2 size={14} />
                               </button>
                             </div>
                           </td>
@@ -1042,9 +1064,20 @@ export default function InventoryPage() {
                       </select>
                     </div>
                     <div className="md:col-span-3">
-                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                        {t('inventory.modal.sku')} <span className="text-slate-900">*</span>
-                      </label>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="block text-xs font-semibold text-slate-700">
+                          {t('inventory.modal.sku')} <span className="text-slate-900">*</span>
+                        </label>
+                        {!editingItem && (
+                          <button
+                            type="button"
+                            onClick={() => fillAutoCodes(activeTab)}
+                            className="text-[11px] font-medium text-slate-500 hover:text-slate-900 underline"
+                          >
+                            Auto
+                          </button>
+                        )}
+                      </div>
                       <input
                         type="text"
                         required
@@ -1129,14 +1162,25 @@ export default function InventoryPage() {
                     </span>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                          Batch Number
-                        </label>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <label className="block text-xs font-semibold text-slate-700">
+                            Batch Number
+                          </label>
+                          {!editingItem && (
+                            <button
+                              type="button"
+                              onClick={() => fillAutoCodes('medicine')}
+                              className="text-[11px] font-medium text-slate-500 hover:text-slate-900 underline"
+                            >
+                              Auto
+                            </button>
+                          )}
+                        </div>
                         <input
                           type="text"
                           value={formData.batchNumber}
                           onChange={(e) => setFormData({ ...formData, batchNumber: e.target.value })}
-                          placeholder="e.g. BATCH-2026-01"
+                          placeholder="e.g. BATCH-2026-0001"
                           className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900 text-sm font-mono text-slate-900 placeholder:text-slate-400"
                         />
                       </div>

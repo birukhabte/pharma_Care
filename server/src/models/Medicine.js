@@ -101,7 +101,7 @@ medicineSchema.index({ manufacturer: 1 });
 // Compound indexes for common query patterns
 medicineSchema.index({ status: 1, category: 1 });
 medicineSchema.index({ category: 1, name: 1 });
-medicineSchema.index({ name: 1, genericName: 1, strength: 1 });
+medicineSchema.index({ name: 1, strength: 1, batchNumber: 1, expiryDate: 1 });
 
 module.exports = mongoose.model('Medicine', medicineSchema);
 // Commit on 2024-06-3 at 9:52

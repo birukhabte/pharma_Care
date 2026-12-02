@@ -9,7 +9,7 @@ const router = express.Router();
 
 const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-async function findDuplicateMedicine({ name, strength, excludeId }) {
+async function findDuplicateMedicine({ name, strength, batchNumber, expiryDate, excludeId }) {
   const trimmedName = String(name || '').trim();
   if (!trimmedName) return null;
 
@@ -20,6 +20,28 @@ async function findDuplicateMedicine({ name, strength, excludeId }) {
   const trimmedStrength = String(strength || '').trim();
   if (trimmedStrength && trimmedStrength.toLowerCase() !== 'n/a') {
     query.strength = new RegExp(`^${escapeRegex(trimmedStrength)}$`, 'i');
+  }
+
+  const trimmedBatch = String(batchNumber || '').trim();
+  if (trimmedBatch) {
+    query.batchNumber = new RegExp(`^${escapeRegex(trimmedBatch)}$`, 'i');
+  } else {
+    query.$and = query.$and || [];
+    query.$and.push({ $or: [{ batchNumber: '' }, { batchNumber: null }, { batchNumber: { $exists: false } }] });
+  }
+
+  if (expiryDate) {
+    const dt = new Date(expiryDate);
+    if (!Number.isNaN(dt.getTime())) {
+      const dayKey = dt.toISOString().split('T')[0];
+      query.expiryDate = {
+        $gte: new Date(`${dayKey}T00:00:00.000Z`),
+        $lte: new Date(`${dayKey}T23:59:59.999Z`)
+      };
+    }
+  } else {
+    query.$and = query.$and || [];
+    query.$and.push({ $or: [{ expiryDate: null }, { expiryDate: { $exists: false } }] });
   }
 
   if (excludeId) {
@@ -63,6 +85,35 @@ router.get('/', authMiddleware, checkPermission('medicines', 'read'), async (req
   }
 });
 
+async function generateNextMedicineCodes() {
+  const count = await Medicine.countDocuments();
+  let seq = count + 1;
+  let sku = `MED-${String(seq).padStart(4, '0')}`;
+  while (await Medicine.exists({ hsnCode: sku })) {
+    seq += 1;
+    sku = `MED-${String(seq).padStart(4, '0')}`;
+  }
+
+  const year = new Date().getFullYear();
+  let batchSeq = count + 1;
+  let batchNumber = `BATCH-${year}-${String(batchSeq).padStart(4, '0')}`;
+  while (await Medicine.exists({ batchNumber })) {
+    batchSeq += 1;
+    batchNumber = `BATCH-${year}-${String(batchSeq).padStart(4, '0')}`;
+  }
+
+  return { sku, batchNumber };
+}
+
+router.get('/next-codes', authMiddleware, checkPermission('medicines', 'read'), async (req, res) => {
+  try {
+    const codes = await generateNextMedicineCodes();
+    res.json(codes);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to generate medicine codes' });
+  }
+});
+
 router.get('/:id', authMiddleware, checkPermission('medicines', 'read'), async (req, res) => {
   try {
     const medicine = await Medicine.findById(req.params.id);
@@ -101,18 +152,31 @@ router.post(
         return res.status(400).json({ errors: errors.array() });
       }
 
+      const payload = { ...req.body };
+      if (!payload.hsnCode || !String(payload.hsnCode).trim() || !payload.batchNumber || !String(payload.batchNumber).trim()) {
+        const autoCodes = await generateNextMedicineCodes();
+        if (!payload.hsnCode || !String(payload.hsnCode).trim()) {
+          payload.hsnCode = autoCodes.sku;
+        }
+        if (!payload.batchNumber || !String(payload.batchNumber).trim()) {
+          payload.batchNumber = autoCodes.batchNumber;
+        }
+      }
+
       const duplicate = await findDuplicateMedicine({
-        name: req.body.name,
-        strength: req.body.strength
+        name: payload.name,
+        strength: payload.strength,
+        batchNumber: payload.batchNumber,
+        expiryDate: payload.expiryDate
       });
       if (duplicate) {
         return res.status(409).json({
           error: 'Duplicate medicine record',
-          message: `Medicine "${String(req.body.name).trim()}" already exists in inventory.`
+          message: `Medicine "${String(payload.name).trim()}" with the same batch number and expiry date already exists in inventory.`
         });
       }
 
-      const newMedicine = new Medicine(req.body);
+      const newMedicine = new Medicine(payload);
       await newMedicine.save();
       res.status(201).json(newMedicine);
     } catch (error) {
@@ -126,16 +190,18 @@ router.put('/:id', authMiddleware, checkPermission('medicines', 'update'), async
   try {
     const oldMedicine = await Medicine.findById(req.params.id);
 
-    if (req.body.name) {
+    if (req.body.name || req.body.batchNumber !== undefined || req.body.expiryDate !== undefined) {
       const duplicate = await findDuplicateMedicine({
-        name: req.body.name,
+        name: req.body.name ?? oldMedicine?.name,
         strength: req.body.strength ?? oldMedicine?.strength,
+        batchNumber: req.body.batchNumber !== undefined ? req.body.batchNumber : oldMedicine?.batchNumber,
+        expiryDate: req.body.expiryDate !== undefined ? req.body.expiryDate : oldMedicine?.expiryDate,
         excludeId: req.params.id
       });
       if (duplicate) {
         return res.status(409).json({
           error: 'Duplicate medicine record',
-          message: `Medicine "${String(req.body.name).trim()}" already exists in inventory.`
+          message: `Medicine "${String(req.body.name ?? oldMedicine?.name).trim()}" with the same batch number and expiry date already exists in inventory.`
         });
       }
     }

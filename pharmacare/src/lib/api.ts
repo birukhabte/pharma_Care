@@ -156,6 +156,10 @@ class ApiClient {
     return this.request('/medicines');
   }
 
+  async getNextMedicineCodes() {
+    return this.request('/medicines/next-codes');
+  }
+
   async getMedicine(id: string) {
     return this.request(`/medicines/${id}`);
   }
@@ -310,6 +314,10 @@ class ApiClient {
   // Products (Non-medicine inventory)
   async getProducts() {
     return this.request('/products');
+  }
+
+  async getNextProductCodes() {
+    return this.request('/products/next-codes');
   }
 
   async getProduct(id: string) {

@@ -950,6 +950,8 @@ function CashierView({ headerExtra }: { headerExtra?: React.ReactNode }) {
   const { t } = useTranslation();
   const [allOrders, setAllOrders] = useState<PendingOrder[]>([]);
   const [statusFilter, setStatusFilter] = useState<'pending' | 'completed' | 'cancelled' | 'returned' | 'all'>('pending');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<PendingOrder | null>(null);
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [amountReceived, setAmountReceived] = useState('');
@@ -1007,10 +1009,21 @@ function CashierView({ headerExtra }: { headerExtra?: React.ReactNode }) {
     }
   };
 
-  // Filter orders based on status
+  // Filter orders based on status and date range
   const filteredOrders = allOrders.filter(order => {
-    if (statusFilter === 'all') return true;
-    return order.status === statusFilter;
+    const matchStatus = statusFilter === 'all' || order.status === statusFilter;
+    if (!matchStatus) return false;
+
+    const refDate = new Date(order.completedAt || order.createdAt);
+    if (dateFrom) {
+      const from = new Date(`${dateFrom}T00:00:00`);
+      if (refDate < from) return false;
+    }
+    if (dateTo) {
+      const to = new Date(`${dateTo}T23:59:59.999`);
+      if (refDate > to) return false;
+    }
+    return true;
   });
 
   const pendingCount = allOrders.filter(o => o.status === 'pending').length;
@@ -1261,6 +1274,37 @@ function CashierView({ headerExtra }: { headerExtra?: React.ReactNode }) {
               {t('sales.cashier.filterAll', { count: allOrders.length })}
             </button>
           </div>
+
+          {/* Date Range Filter */}
+          <div className="flex items-center gap-2 flex-wrap ml-auto">
+            <label className="text-xs font-medium text-slate-500">From:</label>
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              className="px-3 py-1.5 text-sm bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#1B4353]"
+            />
+            <label className="text-xs font-medium text-slate-500">To:</label>
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              min={dateFrom || undefined}
+              className="px-3 py-1.5 text-sm bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#1B4353]"
+            />
+            {(dateFrom || dateTo) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDateFrom('');
+                  setDateTo('');
+                }}
+                className="px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
+              >
+                Clear
+              </button>
+            )}
+          </div>
         </div>
 
         {loading ? (
@@ -1288,110 +1332,132 @@ function CashierView({ headerExtra }: { headerExtra?: React.ReactNode }) {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredOrders.map((order) => (
-              <div
-                key={order.id}
-                className="bg-white rounded-xl border border-slate-200 p-5 hover:shadow-lg transition-shadow"
-              >
-                <div className="flex items-start justify-between mb-3">
-                  <div>
-                    <h3 className="text-lg font-bold text-slate-800">{order.orderNumber}</h3>
-                    <p className="text-xs text-slate-400 mt-0.5">{getTimeAgo(order.createdAt)}</p>
-                  </div>
-                  <span className={`px-2 py-1 text-xs font-semibold rounded-full capitalize ${
-                    order.status === 'pending' 
-                      ? 'bg-amber-100 text-amber-700'
-                      : order.status === 'completed'
-                      ? 'bg-emerald-100 text-emerald-700'
-                      : order.status === 'cancelled'
-                      ? 'bg-red-100 text-red-700'
-                      : 'bg-purple-100 text-purple-700'
-                  }`}>
-                    {order.status === 'pending' ? t('sales.cashier.pendingStatus') : order.status === 'completed' ? t('sales.cashier.completedStatus') : order.status}
-                  </span>
-                </div>
-
-                <div className="space-y-2 mb-4">
-                  <div className="flex items-center gap-2 text-sm">
-                    <User size={14} className="text-slate-400" />
-                    <span className="font-medium text-slate-700">{order.customerName}</span>
-                  </div>
-                  {order.customerPhone && (
-                    <div className="flex items-center gap-2 text-xs text-slate-500">
-                      <span className="ml-5">{order.customerPhone}</span>
-                    </div>
-                  )}
-                  <div className="flex items-center gap-2 text-xs text-slate-500">
-                    <Package size={14} className="text-slate-400" />
-                    <span>{t('sales.cashier.itemsUnitsSummary', { items: order.items.length, units: order.items.reduce((s, i) => s + i.quantity, 0) })}</span>
-                  </div>
-                  <div className="text-xs text-slate-400">
-                    {t('sales.cashier.preparedBy', { name: order.createdBy })}
-                  </div>
-                  {order.status === 'completed' && order.completedBy && (
-                    <div className="text-xs text-emerald-600">
-                      {t('sales.cashier.completedBy', { name: order.completedBy })}
-                    </div>
-                  )}
-                  {order.status === 'completed' && order.paymentMethod && (
-                    <div className="text-xs text-slate-500">
-                      {t('sales.cashier.paymentLabel', { method: order.paymentMethod.toUpperCase() })}
-                    </div>
-                  )}
-                </div>
-
-                <div className="border-t border-slate-100 pt-3 flex items-center justify-between">
-                  <span className="text-sm text-slate-600">{t('sales.cashier.totalAmount')}</span>
-                  <span className="text-xl font-bold text-teal-700">{t('common.currency')} {order.total.toFixed(2)}</span>
-                </div>
-
-                {order.status === 'pending' ? (
-                  <div className="flex gap-2 mt-3">
-                    <button 
-                      onClick={() => handleSelectOrder(order)}
-                      className="flex-1 py-2 bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold rounded-lg transition-colors"
-                    >
-                      {t('sales.cashier.completePayment')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleCancelOrder(order)}
-                      title="Cancel order"
-                      className="px-3 py-2 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1"
-                    >
-                      <Ban size={14} />
-                      Cancel
-                    </button>
-                  </div>
-                ) : order.status === 'completed' ? (
-                  <div className="flex gap-2 mt-3">
-                    <button 
-                      onClick={() => handleSelectOrder(order)}
-                      className="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-lg transition-colors"
-                    >
-                      {t('sales.cashier.viewReceipt')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleReturnOrder(order)}
-                      title="Return & restore stock"
-                      className="px-3 py-2 bg-purple-50 hover:bg-purple-100 text-purple-700 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1"
-                    >
-                      <RotateCcw size={14} />
-                      Return
-                    </button>
-                  </div>
-                ) : (
-                  <button 
-                    onClick={() => handleSelectOrder(order)}
-                    className="w-full mt-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 text-sm font-semibold rounded-lg transition-colors"
-                  >
-                    {t('sales.cashier.viewReceipt')}
-                  </button>
-                )}
-              </div>
-            ))}
+          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                    <th className="py-3.5 px-4">Order #</th>
+                    <th className="py-3.5 px-4">Date</th>
+                    <th className="py-3.5 px-4">Customer</th>
+                    <th className="py-3.5 px-4">Items</th>
+                    <th className="py-3.5 px-4">Staff</th>
+                    <th className="py-3.5 px-4">Payment</th>
+                    <th className="py-3.5 px-4 text-right">Total</th>
+                    <th className="py-3.5 px-4">Status</th>
+                    <th className="py-3.5 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredOrders.map((order) => {
+                    const totalUnits = order.items.reduce((s, i) => s + i.quantity, 0);
+                    return (
+                      <tr key={order.id} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="py-3.5 px-4">
+                          <p className="font-bold text-slate-800 font-mono">{order.orderNumber}</p>
+                          <p className="text-[11px] text-slate-400">{getTimeAgo(order.createdAt)}</p>
+                        </td>
+                        <td className="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">
+                          {new Date(order.completedAt || order.createdAt).toLocaleString(undefined, {
+                            dateStyle: 'medium',
+                            timeStyle: 'short',
+                          })}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <p className="font-medium text-slate-800">{order.customerName}</p>
+                          {order.customerPhone && (
+                            <p className="text-xs text-slate-400">{order.customerPhone}</p>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 text-xs text-slate-600">
+                          {order.items.length} item{order.items.length === 1 ? '' : 's'} • {totalUnits} unit{totalUnits === 1 ? '' : 's'}
+                        </td>
+                        <td className="py-3.5 px-4 text-xs text-slate-600">
+                          <p>By: {order.createdBy}</p>
+                          {order.status === 'completed' && order.completedBy && (
+                            <p className="text-emerald-600">Paid: {order.completedBy}</p>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 text-xs font-medium text-slate-600 uppercase">
+                          {order.paymentMethod || '—'}
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-bold text-[#1B4353] font-mono tabular-nums whitespace-nowrap">
+                          {t('common.currency')} {order.total.toFixed(2)}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span className={`px-2.5 py-1 text-xs font-semibold rounded-full capitalize ${
+                            order.status === 'pending'
+                              ? 'bg-amber-100 text-amber-700'
+                              : order.status === 'completed'
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : order.status === 'cancelled'
+                              ? 'bg-red-100 text-red-700'
+                              : 'bg-purple-100 text-purple-700'
+                          }`}>
+                            {order.status === 'pending'
+                              ? t('sales.cashier.pendingStatus')
+                              : order.status === 'completed'
+                              ? t('sales.cashier.completedStatus')
+                              : order.status}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            {order.status === 'pending' ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleSelectOrder(order)}
+                                  className="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-lg transition-colors"
+                                >
+                                  {t('sales.cashier.completePayment')}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCancelOrder(order)}
+                                  title="Cancel order"
+                                  className="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1"
+                                >
+                                  <Ban size={13} />
+                                  Cancel
+                                </button>
+                              </>
+                            ) : order.status === 'completed' ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleSelectOrder(order)}
+                                  className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition-colors"
+                                >
+                                  {t('sales.cashier.viewReceipt')}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleReturnOrder(order)}
+                                  title="Return & restore stock"
+                                  className="px-2.5 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1"
+                                >
+                                  <RotateCcw size={13} />
+                                  Return
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleSelectOrder(order)}
+                                className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold rounded-lg transition-colors"
+                              >
+                                {t('sales.cashier.viewReceipt')}
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </div>

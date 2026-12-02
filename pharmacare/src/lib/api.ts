@@ -459,6 +459,13 @@ class ApiClient {
     });
   }
 
+  async returnOrder(id: string, reason?: string) {
+    return this.request(`/orders/${id}/return`, {
+      method: 'POST',
+      body: JSON.stringify({ reason: reason || 'Customer return' }),
+    });
+  }
+
   async createSampleOrders() {
     return this.request('/orders/create-sample-data', {
       method: 'POST',

@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 import { useTranslation } from '@/i18n';
 import { 
   ShoppingCart, Search, Plus, Minus, CreditCard, Banknote, 
-  Smartphone, X, CheckCircle, Printer, FileText, User, Clock,
+  Smartphone, X, CheckCircle, Printer, Download, RotateCcw, Ban, FileText, User, Clock,
   AlertCircle, Package, DollarSign, Loader2
 } from 'lucide-react';
 
@@ -38,7 +38,7 @@ interface PendingOrder {
   subtotal: number;
   discount: number;
   total: number;
-  status: 'pending' | 'completed';
+  status: 'pending' | 'completed' | 'cancelled' | 'returned';
   completedBy?: string;
   completedAt?: string;
   paymentMethod?: 'cash' | 'card' | 'mobile';
@@ -369,6 +369,35 @@ function PharmacistView({ headerExtra, isAdmin = false }: { headerExtra?: React.
   const adminChangeAmount = paymentMethod === 'cash' && amountReceived
     ? Math.max(0, parseFloat(amountReceived) - total)
     : 0;
+
+  const buildAdminReceiptHtml = (orderNum = 'RECEIPT') => {
+    const rows = cart
+      .map(
+        (item) =>
+          `<tr><td style="padding:4px 0">${item.name}</td><td style="text-align:center">${item.quantity}</td><td style="text-align:right">ETB ${(item.price * item.quantity).toFixed(2)}</td></tr>`
+      )
+      .join('');
+    return `<!DOCTYPE html><html><head><title>Receipt ${orderNum}</title><style>body{font-family:monospace;padding:24px;max-width:340px;margin:0 auto;color:#111}h2{text-align:center;margin:0 0 4px}p{margin:2px 0;font-size:12px}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:12px}th{border-bottom:1px dashed #666;text-align:left;padding-bottom:4px}.tot{border-top:1px dashed #666;padding-top:8px;font-weight:bold;font-size:14px;display:flex;justify-content:space-between}</style></head><body><h2>PharmaCare Pharmacy</h2><p style="text-align:center">Official Sales Receipt</p><hr/><p>Customer: ${customerName.trim()}</p><p>Date: ${new Date().toLocaleString()}</p><p>Payment: ${paymentMethod.toUpperCase()}</p><table><thead><tr><th>Item</th><th style="text-align:center">Qty</th><th style="text-align:right">Total</th></tr></thead><tbody>${rows}</tbody></table><p>Subtotal: ETB ${subtotal.toFixed(2)}</p>${discountAmount > 0 ? `<p>Discount: -ETB ${discountAmount.toFixed(2)}</p>` : ''}${taxBreakdown.map((tx) => `<p>${tx.name} (${tx.rate}%): ETB ${tx.amount.toFixed(2)}</p>`).join('')}<div class="tot"><span>TOTAL</span><span>ETB ${total.toFixed(2)}</span></div><p style="text-align:center;margin-top:16px">Thank you for your purchase!</p></body></html>`;
+  };
+
+  const handleAdminPrintReceipt = () => {
+    const win = window.open('', '', 'width=420,height=640');
+    if (!win) return;
+    win.document.write(buildAdminReceiptHtml());
+    win.document.close();
+    win.print();
+  };
+
+  const handleAdminDownloadReceipt = () => {
+    const html = buildAdminReceiptHtml();
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `pharmacare-receipt-${Date.now()}.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const handleAdminCompletePayment = async () => {
     if (paymentMethod === 'cash' && (!amountReceived || parseFloat(amountReceived) < total)) {
@@ -874,14 +903,30 @@ function PharmacistView({ headerExtra, isAdmin = false }: { headerExtra?: React.
               </div>
             )}
 
-            <div className="flex gap-3 pt-2">
+            <div className="flex flex-wrap gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setShowPaymentModal(false)}
                 disabled={processingPayment}
-                className="flex-1 py-2.5 border border-slate-200 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50"
+                className="px-4 py-2.5 border border-slate-200 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50"
               >
                 {t('actions.cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={handleAdminPrintReceipt}
+                className="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5"
+              >
+                <Printer size={15} />
+                Print
+              </button>
+              <button
+                type="button"
+                onClick={handleAdminDownloadReceipt}
+                className="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5"
+              >
+                <Download size={15} />
+                Download
               </button>
               <button
                 type="button"
@@ -904,7 +949,7 @@ function PharmacistView({ headerExtra, isAdmin = false }: { headerExtra?: React.
 function CashierView({ headerExtra }: { headerExtra?: React.ReactNode }) {
   const { t } = useTranslation();
   const [allOrders, setAllOrders] = useState<PendingOrder[]>([]);
-  const [statusFilter, setStatusFilter] = useState<'pending' | 'completed' | 'all'>('pending');
+  const [statusFilter, setStatusFilter] = useState<'pending' | 'completed' | 'cancelled' | 'returned' | 'all'>('pending');
   const [selectedOrder, setSelectedOrder] = useState<PendingOrder | null>(null);
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [amountReceived, setAmountReceived] = useState('');
@@ -923,17 +968,12 @@ function CashierView({ headerExtra }: { headerExtra?: React.ReactNode }) {
     try {
       const { api } = await import('@/lib/api');
       
-      // Fetch both pending and completed orders
-      const [pendingResponse, completedResponse] = await Promise.all([
-        api.getPendingOrders(),
-        api.getOrders({ status: 'completed' })
-      ]);
+      // Fetch all orders (pending, completed, cancelled, returned)
+      const response = await api.getOrders();
+      const rawOrders = response.orders || [];
       
-      const pendingOrders = pendingResponse.orders || [];
-      const completedOrders = completedResponse.orders || [];
-      
-      // Combine and map to PendingOrder format
-      const allOrdersData = [...pendingOrders, ...completedOrders].map((order: any) => ({
+      // Map to PendingOrder format
+      const allOrdersData = rawOrders.map((order: any) => ({
         id: order._id,
         orderNumber: order.orderNumber,
         createdAt: order.createdAt,
@@ -975,6 +1015,8 @@ function CashierView({ headerExtra }: { headerExtra?: React.ReactNode }) {
 
   const pendingCount = allOrders.filter(o => o.status === 'pending').length;
   const completedCount = allOrders.filter(o => o.status === 'completed').length;
+  const cancelledCount = allOrders.filter(o => o.status === 'cancelled').length;
+  const returnedCount = allOrders.filter(o => o.status === 'returned').length;
 
   // Calculate real sales metrics from completed orders in database
   const completedOrdersList = allOrders.filter(order => order.status === 'completed');
@@ -1059,6 +1101,41 @@ function CashierView({ headerExtra }: { headerExtra?: React.ReactNode }) {
       `);
       printWindow.document.close();
       printWindow.print();
+    }
+  };
+
+  const handleDownloadReceipt = () => {
+    if (!selectedOrder || !receiptRef.current) return;
+    const html = `<!DOCTYPE html><html><head><title>Receipt ${selectedOrder.orderNumber}</title><style>body{font-family:monospace;padding:24px;max-width:340px;margin:0 auto}</style></head><body>${receiptRef.current.innerHTML}</body></html>`;
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `receipt-${selectedOrder.orderNumber}.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleCancelOrder = async (order: PendingOrder) => {
+    if (!confirm(`Cancel pending order ${order.orderNumber}?`)) return;
+    try {
+      await api.cancelOrder(order.id);
+      toast.success(`Order ${order.orderNumber} cancelled`);
+      await loadOrders();
+    } catch (error: any) {
+      toast.error(error?.message || 'Failed to cancel order');
+    }
+  };
+
+  const handleReturnOrder = async (order: PendingOrder) => {
+    const reason = window.prompt(`Enter return reason for ${order.orderNumber}:`, 'Customer return');
+    if (reason === null) return;
+    try {
+      await api.returnOrder(order.id, reason || 'Customer return');
+      toast.success(`Order ${order.orderNumber} returned & stock restored`);
+      await loadOrders();
+    } catch (error: any) {
+      toast.error(error?.message || 'Failed to return order');
     }
   };
 
@@ -1154,6 +1231,26 @@ function CashierView({ headerExtra }: { headerExtra?: React.ReactNode }) {
               {t('sales.cashier.filterCompleted', { count: completedCount })}
             </button>
             <button
+              onClick={() => setStatusFilter('cancelled')}
+              className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
+                statusFilter === 'cancelled'
+                  ? 'bg-red-100 text-red-700 border border-red-300'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              Cancelled ({cancelledCount})
+            </button>
+            <button
+              onClick={() => setStatusFilter('returned')}
+              className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
+                statusFilter === 'returned'
+                  ? 'bg-purple-100 text-purple-700 border border-purple-300'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              Returned ({returnedCount})
+            </button>
+            <button
               onClick={() => setStatusFilter('all')}
               className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
                 statusFilter === 'all'
@@ -1202,12 +1299,14 @@ function CashierView({ headerExtra }: { headerExtra?: React.ReactNode }) {
                     <h3 className="text-lg font-bold text-slate-800">{order.orderNumber}</h3>
                     <p className="text-xs text-slate-400 mt-0.5">{getTimeAgo(order.createdAt)}</p>
                   </div>
-                  <span className={`px-2 py-1 text-xs font-semibold rounded-full ${
+                  <span className={`px-2 py-1 text-xs font-semibold rounded-full capitalize ${
                     order.status === 'pending' 
                       ? 'bg-amber-100 text-amber-700'
                       : order.status === 'completed'
                       ? 'bg-emerald-100 text-emerald-700'
-                      : 'bg-slate-100 text-slate-700'
+                      : order.status === 'cancelled'
+                      ? 'bg-red-100 text-red-700'
+                      : 'bg-purple-100 text-purple-700'
                   }`}>
                     {order.status === 'pending' ? t('sales.cashier.pendingStatus') : order.status === 'completed' ? t('sales.cashier.completedStatus') : order.status}
                   </span>
@@ -1248,12 +1347,41 @@ function CashierView({ headerExtra }: { headerExtra?: React.ReactNode }) {
                 </div>
 
                 {order.status === 'pending' ? (
-                  <button 
-                    onClick={() => handleSelectOrder(order)}
-                    className="w-full mt-3 py-2 bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold rounded-lg transition-colors"
-                  >
-                    {t('sales.cashier.completePayment')}
-                  </button>
+                  <div className="flex gap-2 mt-3">
+                    <button 
+                      onClick={() => handleSelectOrder(order)}
+                      className="flex-1 py-2 bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold rounded-lg transition-colors"
+                    >
+                      {t('sales.cashier.completePayment')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCancelOrder(order)}
+                      title="Cancel order"
+                      className="px-3 py-2 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1"
+                    >
+                      <Ban size={14} />
+                      Cancel
+                    </button>
+                  </div>
+                ) : order.status === 'completed' ? (
+                  <div className="flex gap-2 mt-3">
+                    <button 
+                      onClick={() => handleSelectOrder(order)}
+                      className="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-lg transition-colors"
+                    >
+                      {t('sales.cashier.viewReceipt')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleReturnOrder(order)}
+                      title="Return & restore stock"
+                      className="px-3 py-2 bg-purple-50 hover:bg-purple-100 text-purple-700 text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1"
+                    >
+                      <RotateCcw size={14} />
+                      Return
+                    </button>
+                  </div>
                 ) : (
                   <button 
                     onClick={() => handleSelectOrder(order)}
@@ -1426,19 +1554,27 @@ function CashierView({ headerExtra }: { headerExtra?: React.ReactNode }) {
               )}
             </div>
 
-            <div className="flex items-center gap-3 p-6 border-t border-slate-200 bg-slate-50">
+            <div className="flex flex-wrap items-center gap-2.5 p-6 border-t border-slate-200 bg-slate-50">
               <button
                 onClick={() => setShowPaymentModal(false)}
-                className="flex-1 px-4 py-3 border border-slate-300 text-slate-700 font-medium rounded-xl hover:bg-white transition-colors"
+                className="px-4 py-3 border border-slate-300 text-slate-700 font-medium rounded-xl hover:bg-white transition-colors"
               >
                 {selectedOrder.status === 'completed' ? t('actions.close') : t('actions.cancel')}
               </button>
               <button
                 onClick={handlePrintReceipt}
-                className="flex-1 px-4 py-3 bg-slate-600 text-white font-medium rounded-xl hover:bg-slate-700 transition-colors flex items-center justify-center gap-2"
+                className="px-4 py-3 bg-slate-600 text-white font-medium rounded-xl hover:bg-slate-700 transition-colors flex items-center justify-center gap-2"
               >
                 <Printer size={16} />
                 {t('sales.modal.printReceipt')}
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadReceipt}
+                className="px-4 py-3 bg-slate-100 border border-slate-300 text-slate-700 font-medium rounded-xl hover:bg-white transition-colors flex items-center justify-center gap-2"
+              >
+                <Download size={16} />
+                Download
               </button>
               {selectedOrder.status === 'pending' && (
                 <button

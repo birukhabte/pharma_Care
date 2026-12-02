@@ -42,6 +42,7 @@ interface InventoryItem {
   unit: string;
   location: string;
   price?: number;
+  supplier?: string;
   lastRestocked: string;
   status: 'in-stock' | 'low-stock' | 'out-of-stock' | 'overstocked';
   type: ItemType;
@@ -100,12 +101,14 @@ export default function InventoryPage() {
   const [medicines, setMedicines] = useState<InventoryItem[]>([]);
   const [products, setProducts] = useState<InventoryItem[]>([]);
   const [categories, setCategories] = useState<Array<{ _id: string; name: string; type: ItemType }>>([]);
+  const [suppliers, setSuppliers] = useState<Array<{ _id: string; name: string }>>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [formData, setFormData] = useState({
     name: '',
     category: '',
     sku: '',
+    supplier: '',
     currentStock: '',
     minStock: '',
     maxStock: '',
@@ -130,6 +133,16 @@ export default function InventoryPage() {
       setCategories([]);
     }
   };
+
+  // Load suppliers on mount
+  useEffect(() => {
+    api.getSuppliers()
+      .then((res) => {
+        const list = res?.suppliers || (Array.isArray(res) ? res : []);
+        setSuppliers(list);
+      })
+      .catch(() => setSuppliers([]));
+  }, []);
 
   // Load data when tab changes
   useEffect(() => {
@@ -168,6 +181,7 @@ export default function InventoryPage() {
           unit: med.dosageForm || med.unit || 'Units',
           location: med.location || 'Pharmacy',
           price: med.unitPrice ?? 0,
+          supplier: med.supplier && med.supplier !== 'Unknown' ? med.supplier : '',
           lastRestocked: med.updatedAt ? new Date(med.updatedAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
           status: calculateStatus(med.stockQty || med.stock || 0, med.reorderLevel || med.minStock || 0, med.maxStock || 1000),
           type: 'medicine',
@@ -206,6 +220,7 @@ export default function InventoryPage() {
         unit: prod.unit,
         location: prod.location,
         price: prod.unitPrice ?? prod.price ?? 0,
+        supplier: prod.supplier && prod.supplier !== 'Unknown' ? prod.supplier : '',
         lastRestocked: prod.lastRestocked ? new Date(prod.lastRestocked).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
         status: prod.status,
         type: 'non-medicine'
@@ -243,6 +258,7 @@ export default function InventoryPage() {
       name: '',
       category: '',
       sku: '',
+      supplier: '',
       currentStock: '',
       minStock: '',
       maxStock: '',
@@ -297,6 +313,7 @@ export default function InventoryPage() {
       name: item.name || '',
       category: item.category || '',
       sku: item.sku || '',
+      supplier: item.supplier || '',
       currentStock: String(item.currentStock ?? 0),
       minStock: String(item.minStock ?? 0),
       maxStock: String(item.maxStock ?? 1000),
@@ -325,6 +342,7 @@ export default function InventoryPage() {
           await api.updateMedicine(editingItem.id, {
             name: formData.name,
             category: formData.category,
+            supplier: formData.supplier || 'Unknown',
             stockQty,
             reorderLevel,
             unitPrice: price,
@@ -341,6 +359,7 @@ export default function InventoryPage() {
             name: formData.name,
             category: formData.category,
             sku: formData.sku,
+            supplier: formData.supplier || 'Unknown',
             currentStock: stockQty,
             minStock: reorderLevel,
             maxStock,
@@ -357,7 +376,7 @@ export default function InventoryPage() {
           genericName: formData.name,
           category: formData.category,
           manufacturer: 'Unknown',
-          supplier: 'Unknown',
+          supplier: formData.supplier || 'Unknown',
           stockQty,
           reorderLevel,
           unitPrice: price,
@@ -376,6 +395,7 @@ export default function InventoryPage() {
           name: formData.name,
           category: formData.category,
           sku: formData.sku,
+          supplier: formData.supplier || 'Unknown',
           currentStock: stockQty,
           minStock: reorderLevel,
           maxStock,
@@ -1080,6 +1100,27 @@ export default function InventoryPage() {
                         placeholder={t('inventory.modal.skuPlaceholder')}
                         className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900 text-sm font-mono text-slate-900 placeholder:text-slate-400"
                       />
+                    </div>
+                    <div className="md:col-span-12">
+                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                        Supplier
+                      </label>
+                      <select
+                        value={formData.supplier}
+                        onChange={(e) => setFormData({ ...formData, supplier: e.target.value })}
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900 text-sm text-slate-900"
+                      >
+                        <option value="">Select supplier (optional)</option>
+                        {formData.supplier &&
+                          !suppliers.some((s) => s.name === formData.supplier) && (
+                            <option value={formData.supplier}>{formData.supplier}</option>
+                          )}
+                        {suppliers.map((sup) => (
+                          <option key={sup._id} value={sup.name}>
+                            {sup.name}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </div>
                 </div>

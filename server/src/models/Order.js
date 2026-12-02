@@ -46,6 +46,16 @@ const orderSchema = new mongoose.Schema({
     type: Number,
     default: 0
   },
+  tax: {
+    type: Number,
+    default: 0
+  },
+  taxes: [{
+    name: String,
+    rate: Number,
+    amount: Number,
+    includedInPrice: Boolean
+  }],
   total: {
     type: Number,
     required: true

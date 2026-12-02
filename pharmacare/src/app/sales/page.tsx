@@ -37,6 +37,8 @@ interface PendingOrder {
   items: CartItem[];
   subtotal: number;
   discount: number;
+  tax?: number;
+  taxes?: Array<{ name: string; rate: number; amount: number; includedInPrice?: boolean }>;
   total: number;
   status: 'pending' | 'completed' | 'cancelled' | 'returned';
   completedBy?: string;
@@ -338,6 +340,13 @@ function PharmacistView({ headerExtra, isAdmin = false }: { headerExtra?: React.
         })),
         subtotal,
         discount: discountAmount,
+        tax: taxBreakdown.reduce((s, tx) => s + tx.amount, 0),
+        taxes: taxBreakdown.map(({ name, rate, amount, includedInPrice }) => ({
+          name,
+          rate,
+          amount,
+          includedInPrice,
+        })),
         total,
       });
 
@@ -420,6 +429,13 @@ function PharmacistView({ headerExtra, isAdmin = false }: { headerExtra?: React.
         })),
         subtotal,
         discount: discountAmount,
+        tax: taxBreakdown.reduce((s, tx) => s + tx.amount, 0),
+        taxes: taxBreakdown.map(({ name, rate, amount, includedInPrice }) => ({
+          name,
+          rate,
+          amount,
+          includedInPrice,
+        })),
         total,
       });
 
@@ -993,6 +1009,8 @@ function CashierView({ headerExtra }: { headerExtra?: React.ReactNode }) {
         })),
         subtotal: order.subtotal,
         discount: order.discount,
+        tax: order.tax || 0,
+        taxes: Array.isArray(order.taxes) ? order.taxes : [],
         total: order.total,
         status: order.status,
         completedBy: order.completedBy,
@@ -1545,6 +1563,19 @@ function CashierView({ headerExtra }: { headerExtra?: React.ReactNode }) {
                       <span>-{t('common.currency')} {selectedOrder.discount.toFixed(2)}</span>
                     </div>
                   )}
+                  {selectedOrder.taxes && selectedOrder.taxes.length > 0 ? (
+                    selectedOrder.taxes.map((tx, idx) => (
+                      <div key={`rcpt-tax-${idx}`} className="flex justify-between text-slate-600">
+                        <span>{tx.name} ({tx.rate}%{tx.includedInPrice ? ' incl.' : ''}):</span>
+                        <span>{t('common.currency')} {Number(tx.amount || 0).toFixed(2)}</span>
+                      </div>
+                    ))
+                  ) : (selectedOrder.tax || 0) > 0 ? (
+                    <div className="flex justify-between text-slate-600">
+                      <span>Tax:</span>
+                      <span>{t('common.currency')} {Number(selectedOrder.tax || 0).toFixed(2)}</span>
+                    </div>
+                  ) : null}
                   <div className="flex justify-between font-bold text-base pt-2 border-t border-slate-200">
                     <span>{t('sales.modal.totalLabel')}</span>
                     <span>{t('common.currency')} {selectedOrder.total.toFixed(2)}</span>

@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const PurchaseOrder = require('../models/PurchaseOrder');
 const Medicine = require('../models/Medicine');
+const Product = require('../models/Product');
 const StockMovement = require('../models/StockMovement');
 const authenticate = require('../middleware/auth');
 const { checkPermission } = require('../middleware/rbac');
@@ -109,7 +110,7 @@ router.patch('/:id/approve', authenticate, checkPermission('purchase_orders', 'a
 router.patch('/:id/receive', authenticate, checkPermission('purchase_orders', 'update'), async (req, res) => {
   try {
     const { receivedItems } = req.body || {};
-    const order = await PurchaseOrder.findById(req.params.id);
+    const order = await PurchaseOrder.findById(req.params.id).populate('supplierId', 'name');
     
     if (!order) {
       return res.status(404).json({ message: 'Purchase order not found' });
@@ -118,48 +119,135 @@ router.patch('/:id/receive', authenticate, checkPermission('purchase_orders', 'u
       return res.status(400).json({ message: 'Purchase order has already been received' });
     }
 
+    const supplierName = order.supplierId?.name || 'Supplier';
     const itemsToReceive = Array.isArray(receivedItems) && receivedItems.length > 0
       ? receivedItems
       : order.items.map((it) => ({
+          itemType: it.itemType || 'medicine',
           medicineId: it.medicineId,
+          productId: it.productId,
+          medicineName: it.medicineName,
+          category: it.category,
+          unit: it.unit,
           quantity: it.quantity,
+          unitPrice: it.unitPrice,
+          sellingPrice: it.sellingPrice,
           batchNumber: it.batchNumber,
+          productionDate: it.productionDate,
+          expiryDate: it.expiryDate,
           received: true,
         }));
 
     for (const rec of itemsToReceive) {
       if (rec.received === false) continue;
       const qty = Number(rec.quantity) || 0;
-      if (!rec.medicineId || qty <= 0) continue;
+      if (qty <= 0) continue;
 
-      const medicine = await Medicine.findById(rec.medicineId);
-      if (!medicine) continue;
-
-      const previousStock = medicine.stockQty;
-      const newStock = previousStock + qty;
-      medicine.stockQty = newStock;
-      medicine.status = newStock === 0
-        ? 'out_of_stock'
-        : newStock <= medicine.reorderLevel
-          ? 'low_stock'
-          : 'active';
-      if (rec.batchNumber) {
-        medicine.batchNumber = String(rec.batchNumber).trim();
+      if (rec.itemType === 'non-medicine') {
+        let product = rec.productId ? await Product.findById(rec.productId) : null;
+        if (!product && rec.medicineName) {
+          product = await Product.findOne({ name: new RegExp(`^${String(rec.medicineName).trim()}$`, 'i') });
+        }
+        if (product) {
+          product.currentStock = (Number(product.currentStock) || 0) + qty;
+          await product.save();
+        } else if (rec.medicineName) {
+          const count = await Product.countDocuments();
+          let seq = count + 1;
+          let sku = `PRD-${String(seq).padStart(4, '0')}`;
+          while (await Product.exists({ sku })) {
+            seq += 1;
+            sku = `PRD-${String(seq).padStart(4, '0')}`;
+          }
+          await Product.create({
+            name: String(rec.medicineName).trim(),
+            category: rec.category || 'Medical Supplies',
+            sku,
+            unit: rec.unit || 'Pieces',
+            unitPrice: Number(rec.sellingPrice ?? rec.unitPrice) || 0,
+            currentStock: qty,
+            minStock: 10,
+            maxStock: 1000,
+            location: 'Pharmacy',
+          });
+        }
+        continue;
       }
-      await medicine.save();
 
-      await StockMovement.create({
-        medicineId: medicine._id,
-        type: 'in',
-        quantity: qty,
-        previousStock,
-        newStock,
-        reason: `Purchase order ${order.orderNumber} received`,
-        referenceType: 'purchase',
-        referenceId: order._id,
-        referenceNumber: order.orderNumber,
-        performedBy: req.user.id,
-      });
+      let medicine = rec.medicineId ? await Medicine.findById(rec.medicineId) : null;
+      if (medicine) {
+        const previousStock = medicine.stockQty;
+        const newStock = previousStock + qty;
+        medicine.stockQty = newStock;
+        medicine.status = newStock === 0
+          ? 'out_of_stock'
+          : newStock <= medicine.reorderLevel
+            ? 'low_stock'
+            : 'active';
+        if (rec.batchNumber) {
+          medicine.batchNumber = String(rec.batchNumber).trim();
+        }
+        await medicine.save();
+
+        await StockMovement.create({
+          medicineId: medicine._id,
+          type: 'in',
+          quantity: qty,
+          previousStock,
+          newStock,
+          reason: `Purchase order ${order.orderNumber} received`,
+          referenceType: 'purchase',
+          referenceId: order._id,
+          referenceNumber: order.orderNumber,
+          performedBy: req.user.id,
+        });
+      } else if (rec.medicineName) {
+        const count = await Medicine.countDocuments();
+        let seq = count + 1;
+        let sku = `MED-${String(seq).padStart(4, '0')}`;
+        while (await Medicine.exists({ hsnCode: sku })) {
+          seq += 1;
+          sku = `MED-${String(seq).padStart(4, '0')}`;
+        }
+        const year = new Date().getFullYear();
+        let batchSeq = count + 1;
+        let batchNumber = rec.batchNumber ? String(rec.batchNumber).trim() : `BATCH-${year}-${String(batchSeq).padStart(4, '0')}`;
+        if (!rec.batchNumber) {
+          while (await Medicine.exists({ batchNumber })) {
+            batchSeq += 1;
+            batchNumber = `BATCH-${year}-${String(batchSeq).padStart(4, '0')}`;
+          }
+        }
+        const newMed = await Medicine.create({
+          name: String(rec.medicineName).trim(),
+          genericName: String(rec.medicineName).trim(),
+          category: rec.category || 'General',
+          dosageForm: rec.unit || 'Tablet',
+          hsnCode: sku,
+          batchNumber,
+          stockQty: qty,
+          reorderLevel: 10,
+          costPrice: Number(rec.unitPrice) || 0,
+          unitPrice: Number(rec.sellingPrice ?? rec.unitPrice) || 0,
+          supplier: supplierName,
+          productionDate: rec.productionDate || undefined,
+          expiryDate: rec.expiryDate || undefined,
+          status: qty <= 10 ? 'low_stock' : 'active',
+        });
+
+        await StockMovement.create({
+          medicineId: newMed._id,
+          type: 'in',
+          quantity: qty,
+          previousStock: 0,
+          newStock: qty,
+          reason: `Purchase order ${order.orderNumber} received (new medicine)`,
+          referenceType: 'purchase',
+          referenceId: order._id,
+          referenceNumber: order.orderNumber,
+          performedBy: req.user.id,
+        });
+      }
     }
 
     const allReceived = itemsToReceive.every((item) => item.received !== false);

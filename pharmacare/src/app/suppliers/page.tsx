@@ -59,16 +59,45 @@ type SortKey = 'name' | 'rating' | 'totalOrders' | 'lastOrderDate';
 
 interface AddSupplierModalProps {
   onClose: () => void;
+  onSuccess: () => void;
 }
 
-function AddSupplierModal({ onClose }: AddSupplierModalProps) {
+function AddSupplierModal({ onClose, onSuccess }: AddSupplierModalProps) {
   const { t } = useTranslation();
+  const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
     name: '', contactPerson: '', phone: '', email: '', city: '', category: '',
   });
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.name.trim() || !form.contactPerson.trim() || !form.phone.trim()) {
+      toast.error('Company name, contact person, and phone are required');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await api.createSupplier({
+        name: form.name.trim(),
+        contactPerson: form.contactPerson.trim(),
+        phone: form.phone.trim(),
+        email: form.email.trim() || undefined,
+        address: { city: form.city.trim() },
+        category: form.category || 'Generics',
+        status: 'active',
+      });
+      toast.success(`Supplier "${form.name.trim()}" registered`);
+      onSuccess();
+      onClose();
+    } catch (error: any) {
+      toast.error(error?.message || 'Failed to register supplier');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -80,47 +109,51 @@ function AddSupplierModal({ onClose }: AddSupplierModalProps) {
             <X size={18} className="text-slate-500" />
           </button>
         </div>
-        <div className="p-6 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-600 mb-1">{t('suppliers.modal.companyName')}</label>
-              <input name="name" value={form.name} onChange={handleChange} placeholder={t('suppliers.modal.companyPlaceholder')} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">{t('suppliers.modal.contactPerson')}</label>
-              <input name="contactPerson" value={form.contactPerson} onChange={handleChange} placeholder={t('suppliers.modal.contactPlaceholder')} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">{t('suppliers.modal.phone')}</label>
-              <input name="phone" value={form.phone} onChange={handleChange} placeholder={t('suppliers.modal.phonePlaceholder')} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">{t('suppliers.modal.email')}</label>
-              <input name="email" value={form.email} onChange={handleChange} placeholder={t('suppliers.modal.emailPlaceholder')} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">{t('suppliers.modal.city')}</label>
-              <input name="city" value={form.city} onChange={handleChange} placeholder={t('suppliers.modal.cityPlaceholder')} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-600 mb-1">{t('suppliers.modal.category')}</label>
-              <select name="category" value={form.category} onChange={handleChange} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white text-slate-700">
-                <option value="">{t('suppliers.modal.selectCategory')}</option>
-                <option>Generics</option>
-                <option>Antibiotics</option>
-                <option>OTC & Vitamins</option>
-                <option>Injectables</option>
-                <option>Antidiabetics</option>
-                <option>Cardiovascular</option>
-                <option>Surgical & Devices</option>
-              </select>
+        <form onSubmit={handleSubmit}>
+          <div className="p-6 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-slate-600 mb-1">{t('suppliers.modal.companyName')} *</label>
+                <input required name="name" value={form.name} onChange={handleChange} placeholder={t('suppliers.modal.companyPlaceholder')} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">{t('suppliers.modal.contactPerson')} *</label>
+                <input required name="contactPerson" value={form.contactPerson} onChange={handleChange} placeholder={t('suppliers.modal.contactPlaceholder')} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">{t('suppliers.modal.phone')} *</label>
+                <input required name="phone" value={form.phone} onChange={handleChange} placeholder={t('suppliers.modal.phonePlaceholder')} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">{t('suppliers.modal.email')}</label>
+                <input type="email" name="email" value={form.email} onChange={handleChange} placeholder={t('suppliers.modal.emailPlaceholder')} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">{t('suppliers.modal.city')}</label>
+                <input name="city" value={form.city} onChange={handleChange} placeholder={t('suppliers.modal.cityPlaceholder')} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-slate-600 mb-1">{t('suppliers.modal.category')}</label>
+                <select name="category" value={form.category} onChange={handleChange} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white text-slate-700">
+                  <option value="">{t('suppliers.modal.selectCategory')}</option>
+                  <option>Generics</option>
+                  <option>Antibiotics</option>
+                  <option>OTC &amp; Vitamins</option>
+                  <option>Injectables</option>
+                  <option>Antidiabetics</option>
+                  <option>Cardiovascular</option>
+                  <option>Surgical &amp; Devices</option>
+                </select>
+              </div>
             </div>
           </div>
-        </div>
-        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-100">
-          <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors">{t('actions.cancel')}</button>
-          <button onClick={onClose} className="px-4 py-2 text-sm font-medium bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors">{t('suppliers.addSupplier')}</button>
-        </div>
+          <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-100">
+            <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors">{t('actions.cancel')}</button>
+            <button type="submit" disabled={submitting} className="px-4 py-2 text-sm font-medium bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50">
+              {submitting ? 'Saving...' : t('suppliers.addSupplier')}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );
@@ -140,12 +173,24 @@ export default function SuppliersPage() {
   const [receivingPOId, setReceivingPOId] = useState<string | null>(null);
   const [purchaseOrders, setPurchaseOrders] = useState<any[]>([]);
   const [poMedicines, setPoMedicines] = useState<Array<{ _id: string; name: string; unitPrice?: number }>>([]);
+  const [poProducts, setPoProducts] = useState<Array<{ _id: string; name: string; unitPrice?: number }>>([]);
+  const [poMedCategories, setPoMedCategories] = useState<string[]>([]);
+  const [poProdCategories, setPoProdCategories] = useState<string[]>([]);
   const [poForm, setPoForm] = useState({
     supplierId: '',
+    itemType: 'medicine' as 'medicine' | 'non-medicine',
+    itemMode: 'existing' as 'existing' | 'new',
     medicineId: '',
+    productId: '',
+    newItemName: '',
+    category: '',
+    unit: 'Tablets',
     quantity: '10',
     unitPrice: '0',
+    sellingPrice: '0',
     batchNumber: '',
+    productionDate: '',
+    expiryDate: '',
   });
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -159,6 +204,15 @@ export default function SuppliersPage() {
     loadPurchaseOrders();
     api.getMedicines()
       .then((res) => setPoMedicines(res.medicines || res || []))
+      .catch(() => {});
+    api.getProducts()
+      .then((res) => setPoProducts(res.products || res || []))
+      .catch(() => {});
+    api.getCategories('medicine')
+      .then((res) => setPoMedCategories((res.categories || []).map((c: { name: string }) => c.name)))
+      .catch(() => {});
+    api.getCategories('non-medicine')
+      .then((res) => setPoProdCategories((res.categories || []).map((c: { name: string }) => c.name)))
       .catch(() => {});
   }, []);
 
@@ -174,29 +228,73 @@ export default function SuppliersPage() {
   const handleCreatePO = async (e: React.FormEvent) => {
     e.preventDefault();
     const qty = Number(poForm.quantity);
-    const price = Number(poForm.unitPrice) || 0;
-    if (!poForm.supplierId || !poForm.medicineId || !Number.isFinite(qty) || qty <= 0) {
-      toast.error('Please select a supplier, medicine, and positive quantity');
+    const costPrice = Number(poForm.unitPrice) || 0;
+    const sellPrice = Number(poForm.sellingPrice) || costPrice;
+    if (!poForm.supplierId || !Number.isFinite(qty) || qty <= 0) {
+      toast.error('Please select a supplier and enter a positive quantity');
       return;
     }
-    const med = poMedicines.find((m) => m._id === poForm.medicineId);
-    const total = qty * price;
+
+    let itemPayload: Record<string, unknown>;
+    if (poForm.itemMode === 'existing') {
+      if (poForm.itemType === 'medicine') {
+        if (!poForm.medicineId) {
+          toast.error('Please select a medicine');
+          return;
+        }
+        const med = poMedicines.find((m) => m._id === poForm.medicineId);
+        itemPayload = {
+          itemType: 'medicine',
+          medicineId: poForm.medicineId,
+          medicineName: med?.name || 'Medicine',
+          quantity: qty,
+          unitPrice: costPrice,
+          totalPrice: qty * costPrice,
+          batchNumber: poForm.batchNumber.trim(),
+        };
+      } else {
+        if (!poForm.productId) {
+          toast.error('Please select a product');
+          return;
+        }
+        const prod = poProducts.find((p) => p._id === poForm.productId);
+        itemPayload = {
+          itemType: 'non-medicine',
+          productId: poForm.productId,
+          medicineName: prod?.name || 'Product',
+          quantity: qty,
+          unitPrice: costPrice,
+          totalPrice: qty * costPrice,
+        };
+      }
+    } else {
+      if (!poForm.newItemName.trim() || !poForm.category) {
+        toast.error('Please enter item name and category');
+        return;
+      }
+      itemPayload = {
+        itemType: poForm.itemType,
+        medicineName: poForm.newItemName.trim(),
+        category: poForm.category,
+        unit: poForm.unit.trim() || (poForm.itemType === 'medicine' ? 'Tablets' : 'Pieces'),
+        quantity: qty,
+        unitPrice: costPrice,
+        sellingPrice: sellPrice,
+        totalPrice: qty * costPrice,
+        batchNumber: poForm.batchNumber.trim(),
+        productionDate: poForm.productionDate || undefined,
+        expiryDate: poForm.expiryDate || undefined,
+      };
+    }
+
+    const total = qty * costPrice;
     setSavingPO(true);
     try {
       await api.createPurchaseOrder({
         orderNumber: `PO-${Date.now().toString().slice(-6)}`,
         supplierId: poForm.supplierId,
         status: 'ordered',
-        items: [
-          {
-            medicineId: poForm.medicineId,
-            medicineName: med?.name || 'Medicine',
-            quantity: qty,
-            unitPrice: price,
-            totalPrice: total,
-            batchNumber: poForm.batchNumber.trim(),
-          },
-        ],
+        items: [itemPayload],
         subtotal: total,
         totalAmount: total,
       });
@@ -337,10 +435,19 @@ export default function SuppliersPage() {
               onClick={() => {
                 setPoForm({
                   supplierId: suppliers[0]?.id || '',
+                  itemType: 'medicine',
+                  itemMode: poMedicines.length > 0 ? 'existing' : 'new',
                   medicineId: poMedicines[0]?._id || '',
+                  productId: poProducts[0]?._id || '',
+                  newItemName: '',
+                  category: poMedCategories[0] || '',
+                  unit: 'Tablets',
                   quantity: '10',
                   unitPrice: String(poMedicines[0]?.unitPrice || 0),
+                  sellingPrice: String(poMedicines[0]?.unitPrice || 0),
                   batchNumber: '',
+                  productionDate: '',
+                  expiryDate: '',
                 });
                 setShowPOModal(true);
               }}
@@ -596,15 +703,15 @@ export default function SuppliersPage() {
         </div>
       </div>
 
-      {showModal && <AddSupplierModal onClose={() => setShowModal(false)} />}
+      {showModal && <AddSupplierModal onClose={() => setShowModal(false)} onSuccess={loadSuppliers} />}
 
       {showPOModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200">
               <div>
                 <h3 className="text-base font-bold text-slate-900">Purchase Stock from Supplier</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Create a new purchase order</p>
+                <p className="text-xs text-slate-500 mt-0.5">Order existing items or register a new medicine / product</p>
               </div>
               <button
                 type="button"
@@ -621,7 +728,7 @@ export default function SuppliersPage() {
                   required
                   value={poForm.supplierId}
                   onChange={(e) => setPoForm({ ...poForm, supplierId: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white"
+                  className="w-full h-11 px-3 border border-slate-200 rounded-lg text-sm bg-white"
                 >
                   <option value="">Select supplier</option>
                   {suppliers.map((s) => (
@@ -629,28 +736,143 @@ export default function SuppliersPage() {
                   ))}
                 </select>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Medicine *</label>
-                <select
-                  required
-                  value={poForm.medicineId}
-                  onChange={(e) => {
-                    const med = poMedicines.find((m) => m._id === e.target.value);
-                    setPoForm({
-                      ...poForm,
-                      medicineId: e.target.value,
-                      unitPrice: String(med?.unitPrice || 0),
-                    });
-                  }}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white"
-                >
-                  <option value="">Select medicine</option>
-                  {poMedicines.map((m) => (
-                    <option key={m._id} value={m._id}>{m.name}</option>
-                  ))}
-                </select>
-              </div>
+
+              {/* Item Type & Mode */}
               <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Item Type</label>
+                  <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-lg">
+                    {(['medicine', 'non-medicine'] as const).map((tp) => (
+                      <button
+                        key={tp}
+                        type="button"
+                        onClick={() =>
+                          setPoForm({
+                            ...poForm,
+                            itemType: tp,
+                            unit: tp === 'medicine' ? 'Tablets' : 'Pieces',
+                            category: tp === 'medicine' ? (poMedCategories[0] || '') : (poProdCategories[0] || ''),
+                          })
+                        }
+                        className={`py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                          poForm.itemType === tp ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                        }`}
+                      >
+                        {tp === 'medicine' ? 'Medicine' : 'Product'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Item Source</label>
+                  <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-lg">
+                    {(['existing', 'new'] as const).map((md) => (
+                      <button
+                        key={md}
+                        type="button"
+                        onClick={() => setPoForm({ ...poForm, itemMode: md })}
+                        className={`py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                          poForm.itemMode === md ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                        }`}
+                      >
+                        {md === 'existing' ? 'Existing' : 'New Item'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {poForm.itemMode === 'existing' ? (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    {poForm.itemType === 'medicine' ? 'Medicine *' : 'Product *'}
+                  </label>
+                  {poForm.itemType === 'medicine' ? (
+                    <select
+                      required
+                      value={poForm.medicineId}
+                      onChange={(e) => {
+                        const med = poMedicines.find((m) => m._id === e.target.value);
+                        setPoForm({
+                          ...poForm,
+                          medicineId: e.target.value,
+                          unitPrice: String(med?.unitPrice || 0),
+                        });
+                      }}
+                      className="w-full h-11 px-3 border border-slate-200 rounded-lg text-sm bg-white"
+                    >
+                      <option value="">Select medicine</option>
+                      {poMedicines.map((m) => (
+                        <option key={m._id} value={m._id}>{m.name}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <select
+                      required
+                      value={poForm.productId}
+                      onChange={(e) => {
+                        const prod = poProducts.find((p) => p._id === e.target.value);
+                        setPoForm({
+                          ...poForm,
+                          productId: e.target.value,
+                          unitPrice: String(prod?.unitPrice || 0),
+                        });
+                      }}
+                      className="w-full h-11 px-3 border border-slate-200 rounded-lg text-sm bg-white"
+                    >
+                      <option value="">Select product</option>
+                      {poProducts.map((p) => (
+                        <option key={p._id} value={p._id}>{p.name}</option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      {poForm.itemType === 'medicine' ? 'Medicine Name *' : 'Product Name *'}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={poForm.newItemName}
+                      onChange={(e) => setPoForm({ ...poForm, newItemName: e.target.value })}
+                      placeholder={poForm.itemType === 'medicine' ? 'e.g. Amoxicillin 500mg' : 'e.g. Digital Thermometer'}
+                      className="w-full h-10 px-3 bg-white border border-slate-200 rounded-lg text-sm"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Category *</label>
+                      <select
+                        required
+                        value={poForm.category}
+                        onChange={(e) => setPoForm({ ...poForm, category: e.target.value })}
+                        className="w-full h-10 px-3 bg-white border border-slate-200 rounded-lg text-sm"
+                      >
+                        <option value="">Select category</option>
+                        {(poForm.itemType === 'medicine' ? poMedCategories : poProdCategories).map((cat) => (
+                          <option key={cat} value={cat}>{cat}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Unit / Form *</label>
+                      <input
+                        type="text"
+                        required
+                        value={poForm.unit}
+                        onChange={(e) => setPoForm({ ...poForm, unit: e.target.value })}
+                        placeholder="Tablets, Bottles, Pieces"
+                        className="w-full h-10 px-3 bg-white border border-slate-200 rounded-lg text-sm"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">Quantity *</label>
                   <input
@@ -659,7 +881,7 @@ export default function SuppliersPage() {
                     min="1"
                     value={poForm.quantity}
                     onChange={(e) => setPoForm({ ...poForm, quantity: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
+                    className="w-full h-10 px-3 border border-slate-200 rounded-lg text-sm"
                   />
                 </div>
                 <div>
@@ -670,20 +892,62 @@ export default function SuppliersPage() {
                     min="0"
                     value={poForm.unitPrice}
                     onChange={(e) => setPoForm({ ...poForm, unitPrice: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
+                    className="w-full h-10 px-3 border border-slate-200 rounded-lg text-sm"
                   />
                 </div>
+                {poForm.itemMode === 'new' && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">Selling Price (ETB)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={poForm.sellingPrice}
+                      onChange={(e) => setPoForm({ ...poForm, sellingPrice: e.target.value })}
+                      className="w-full h-10 px-3 border border-slate-200 rounded-lg text-sm"
+                    />
+                  </div>
+                )}
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Batch Number (optional)</label>
-                <input
-                  type="text"
-                  value={poForm.batchNumber}
-                  onChange={(e) => setPoForm({ ...poForm, batchNumber: e.target.value })}
-                  placeholder="e.g. BATCH-2026-01"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-mono"
-                />
-              </div>
+
+              {poForm.itemType === 'medicine' && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">Batch Number</label>
+                    <input
+                      type="text"
+                      value={poForm.batchNumber}
+                      onChange={(e) => setPoForm({ ...poForm, batchNumber: e.target.value })}
+                      placeholder="Auto if empty"
+                      className="w-full h-10 px-3 border border-slate-200 rounded-lg text-sm font-mono"
+                    />
+                  </div>
+                  {poForm.itemMode === 'new' && (
+                    <>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1.5">Production Date</label>
+                        <input
+                          type="date"
+                          value={poForm.productionDate}
+                          onChange={(e) => setPoForm({ ...poForm, productionDate: e.target.value })}
+                          className="w-full h-10 px-3 border border-slate-200 rounded-lg text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1.5">Expiry Date</label>
+                        <input
+                          type="date"
+                          value={poForm.expiryDate}
+                          onChange={(e) => setPoForm({ ...poForm, expiryDate: e.target.value })}
+                          min={poForm.productionDate || undefined}
+                          className="w-full h-10 px-3 border border-slate-200 rounded-lg text-sm"
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
               <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-200">
                 <button
                   type="button"

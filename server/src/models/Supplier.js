@@ -30,8 +30,8 @@ const supplierSchema = new mongoose.Schema({
   },
   category: {
     type: String,
-    enum: ['pharmaceutical', 'medical_equipment', 'general_supplies', 'other'],
-    default: 'pharmaceutical'
+    trim: true,
+    default: 'Generics'
   },
   taxId: String,
   licenseNumber: String,

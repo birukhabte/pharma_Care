@@ -4,6 +4,7 @@ const Order = require('../models/Order');
 const Medicine = require('../models/Medicine');
 const Product = require('../models/Product');
 const StockMovement = require('../models/StockMovement');
+const Settings = require('../models/Settings');
 const authenticate = require('../middleware/auth');
 const { checkPermission, requireRole } = require('../middleware/rbac');
 const notificationService = require('../services/notificationService');
@@ -261,7 +262,43 @@ router.post('/', authenticate, checkPermission('sales', 'create'), async (req, r
     const discount = Number.isFinite(parsedDiscount) && parsedDiscount > 0
       ? Math.min(parsedDiscount, subtotal)
       : 0;
-    const total = Math.max(0, subtotal - discount);
+    const taxableBase = Math.max(0, subtotal - discount);
+
+    const incomingTaxes = Array.isArray(req.body.taxes) ? req.body.taxes : [];
+    let taxes = incomingTaxes.map((tx) => ({
+      name: String(tx.name || 'Tax'),
+      rate: Number(tx.rate) || 0,
+      amount: Number(tx.amount) || 0,
+      includedInPrice: Boolean(tx.includedInPrice),
+    }));
+
+    if (taxes.length === 0) {
+      const settings = await Settings.findOne().lean();
+      if (settings?.taxEnabled) {
+        const rules = Array.isArray(settings.taxes) && settings.taxes.length > 0
+          ? settings.taxes.filter((t) => t.isActive && t.rate > 0)
+          : settings.taxRate > 0
+            ? [{ name: settings.taxName || 'VAT', rate: settings.taxRate, appliesTo: 'all', includedInPrice: Boolean(settings.taxIncluded) }]
+            : [];
+        taxes = rules.map((r) => {
+          const amount = r.includedInPrice
+            ? taxableBase - taxableBase / (1 + r.rate / 100)
+            : (taxableBase * r.rate) / 100;
+          return {
+            name: r.name,
+            rate: Number(r.rate),
+            amount: Number(amount.toFixed(2)),
+            includedInPrice: Boolean(r.includedInPrice),
+          };
+        });
+      }
+    }
+
+    const exclusiveTax = taxes
+      .filter((t) => !t.includedInPrice)
+      .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+    const tax = Number(taxes.reduce((sum, t) => sum + (Number(t.amount) || 0), 0).toFixed(2));
+    const total = Number((taxableBase + exclusiveTax).toFixed(2));
     
     const order = new Order({
       customerName,
@@ -269,6 +306,8 @@ router.post('/', authenticate, checkPermission('sales', 'create'), async (req, r
       items: verifiedItems,
       subtotal,
       discount,
+      tax,
+      taxes,
       total,
       createdBy: req.user.fullName,
       createdByRole: req.user.role,

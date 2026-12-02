@@ -13,11 +13,22 @@ const purchaseOrderSchema = new mongoose.Schema({
     required: true
   },
   items: [{
+    itemType: {
+      type: String,
+      enum: ['medicine', 'non-medicine'],
+      default: 'medicine'
+    },
     medicineId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Medicine'
     },
+    productId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Product'
+    },
     medicineName: String,
+    category: String,
+    unit: String,
     quantity: {
       type: Number,
       required: true,
@@ -28,12 +39,17 @@ const purchaseOrderSchema = new mongoose.Schema({
       required: true,
       min: 0
     },
+    sellingPrice: {
+      type: Number,
+      min: 0
+    },
     totalPrice: {
       type: Number,
       required: true,
       min: 0
     },
     batchNumber: String,
+    productionDate: Date,
     expiryDate: Date
   }],
   orderDate: {

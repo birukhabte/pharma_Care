@@ -7,6 +7,28 @@ const notificationService = require('../services/notificationService');
 
 const router = express.Router();
 
+const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+async function findDuplicateMedicine({ name, strength, excludeId }) {
+  const trimmedName = String(name || '').trim();
+  if (!trimmedName) return null;
+
+  const query = {
+    name: new RegExp(`^${escapeRegex(trimmedName)}$`, 'i')
+  };
+
+  const trimmedStrength = String(strength || '').trim();
+  if (trimmedStrength && trimmedStrength.toLowerCase() !== 'n/a') {
+    query.strength = new RegExp(`^${escapeRegex(trimmedStrength)}$`, 'i');
+  }
+
+  if (excludeId) {
+    query._id = { $ne: excludeId };
+  }
+
+  return Medicine.findOne(query).lean();
+}
+
 router.get('/', authMiddleware, checkPermission('medicines', 'read'), async (req, res) => {
   try {
     const startTime = Date.now();
@@ -79,6 +101,17 @@ router.post(
         return res.status(400).json({ errors: errors.array() });
       }
 
+      const duplicate = await findDuplicateMedicine({
+        name: req.body.name,
+        strength: req.body.strength
+      });
+      if (duplicate) {
+        return res.status(409).json({
+          error: 'Duplicate medicine record',
+          message: `Medicine "${String(req.body.name).trim()}" already exists in inventory.`
+        });
+      }
+
       const newMedicine = new Medicine(req.body);
       await newMedicine.save();
       res.status(201).json(newMedicine);
@@ -92,6 +125,20 @@ router.post(
 router.put('/:id', authMiddleware, checkPermission('medicines', 'update'), async (req, res) => {
   try {
     const oldMedicine = await Medicine.findById(req.params.id);
+
+    if (req.body.name) {
+      const duplicate = await findDuplicateMedicine({
+        name: req.body.name,
+        strength: req.body.strength ?? oldMedicine?.strength,
+        excludeId: req.params.id
+      });
+      if (duplicate) {
+        return res.status(409).json({
+          error: 'Duplicate medicine record',
+          message: `Medicine "${String(req.body.name).trim()}" already exists in inventory.`
+        });
+      }
+    }
     
     const medicine = await Medicine.findByIdAndUpdate(
       req.params.id,

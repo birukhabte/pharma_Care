@@ -20,6 +20,7 @@ import {
   ShoppingBag,
   Plus,
   Pencil,
+  Trash2,
   Upload,
   Download,
   X,
@@ -65,6 +66,8 @@ export default function InventoryPage() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [addModalMode, setAddModalMode] = useState<'single' | 'bulk'>('single');
   const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
+  const [deletingItem, setDeletingItem] = useState<InventoryItem | null>(null);
+  const [deletingLoading, setDeletingLoading] = useState(false);
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [savingCategory, setSavingCategory] = useState(false);
   const [modalCategories, setModalCategories] = useState<Array<{ _id: string; name: string; type: ItemType }>>([]);
@@ -351,6 +354,26 @@ export default function InventoryPage() {
   const openCategoryModal = () => {
     setCategoryForm({ name: '', type: activeTab, description: '' });
     setShowCategoryModal(true);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deletingItem) return;
+    setDeletingLoading(true);
+    try {
+      if (deletingItem.type === 'medicine') {
+        await api.deleteMedicine(deletingItem.id);
+        await loadMedicines();
+      } else {
+        await api.deleteProduct(deletingItem.id);
+        await loadProducts();
+      }
+      toast.success(`"${deletingItem.name}" deleted`);
+      setDeletingItem(null);
+    } catch (error: any) {
+      toast.error(error?.message || 'Failed to delete item');
+    } finally {
+      setDeletingLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -755,15 +778,26 @@ export default function InventoryPage() {
                             </span>
                           </td>
                           <td className="px-4 py-3 text-right">
-                            <button
-                              type="button"
-                              onClick={() => openEditModal(item)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#1B4353] bg-[#E2EFF5] hover:bg-[#d2e4ee] rounded-lg transition-colors"
-                              title="Edit item"
-                            >
-                              <Pencil size={13} />
-                              Edit
-                            </button>
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openEditModal(item)}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#1B4353] bg-[#E2EFF5] hover:bg-[#d2e4ee] rounded-lg transition-colors"
+                                title="Edit item"
+                              >
+                                <Pencil size={13} />
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeletingItem(item)}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-red-700 bg-red-50 hover:bg-red-100 rounded-lg transition-colors"
+                                title="Delete item"
+                              >
+                                <Trash2 size={13} />
+                                Delete
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -1172,6 +1206,52 @@ export default function InventoryPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deletingItem && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200">
+              <h3 className="text-base font-bold text-slate-900">
+                Delete {deletingItem.type === 'medicine' ? 'Medicine' : 'Product'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setDeletingItem(null)}
+                className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-500"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="p-5 space-y-2">
+              <p className="text-sm text-slate-600">
+                Are you sure you want to delete <strong className="text-slate-900">{deletingItem.name}</strong>?
+              </p>
+              <p className="text-xs text-slate-400">
+                This action will permanently remove it from inventory.
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2.5 px-5 py-4 border-t border-slate-200 bg-slate-50">
+              <button
+                type="button"
+                onClick={() => setDeletingItem(null)}
+                disabled={deletingLoading}
+                className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl transition-colors"
+              >
+                {t('actions.cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                disabled={deletingLoading}
+                className="px-4 py-2 text-sm font-semibold bg-red-600 hover:bg-red-700 text-white rounded-xl transition-colors disabled:opacity-50"
+              >
+                {deletingLoading ? 'Deleting...' : 'Delete'}
+              </button>
+            </div>
           </div>
         </div>
       )}

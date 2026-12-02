@@ -18,6 +18,7 @@ import {
   Copy,
   Check,
   AlertCircle,
+  X,
 } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
@@ -128,6 +129,15 @@ export default function AuthForm() {
   const [isLoading, setIsLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [demoOpen, setDemoOpen] = useState(true);
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotStep, setForgotStep] = useState<'email' | 'reset'>('email');
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [resetCode, setResetCode] = useState('');
+  const [devResetCode, setDevResetCode] = useState<string | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [forgotLoading, setForgotLoading] = useState(false);
+  const [forgotError, setForgotError] = useState<string | null>(null);
   const router = useRouter();
   const { t } = useTranslation();
 
@@ -152,6 +162,72 @@ export default function AuthForm() {
       toast.error(message);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const openForgotModal = () => {
+    setForgotEmail(loginForm.getValues('email') || '');
+    setForgotStep('email');
+    setResetCode('');
+    setDevResetCode(null);
+    setNewPassword('');
+    setConfirmPassword('');
+    setForgotError(null);
+    setForgotOpen(true);
+  };
+
+  const handleRequestResetCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!forgotEmail.trim()) {
+      setForgotError('Please enter your email address');
+      return;
+    }
+    setForgotLoading(true);
+    setForgotError(null);
+    try {
+      const { api } = await import('@/lib/api');
+      const res = await api.forgotPassword(forgotEmail.trim());
+      if (res?.devResetCode) {
+        setDevResetCode(res.devResetCode);
+        setResetCode(res.devResetCode);
+      }
+      setForgotStep('reset');
+      toast.success(res?.message || 'Reset code generated');
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : 'Failed to request reset code';
+      setForgotError(msg);
+    } finally {
+      setForgotLoading(false);
+    }
+  };
+
+  const handleConfirmPasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (resetCode.trim().length !== 6) {
+      setForgotError('Please enter the 6-digit reset code');
+      return;
+    }
+    if (newPassword.length < 6) {
+      setForgotError('Password must be at least 6 characters');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setForgotError('Passwords do not match');
+      return;
+    }
+    setForgotLoading(true);
+    setForgotError(null);
+    try {
+      const { api } = await import('@/lib/api');
+      const res = await api.resetPassword(forgotEmail.trim(), resetCode.trim(), newPassword);
+      toast.success(res?.message || 'Password reset successfully!');
+      loginForm.setValue('email', forgotEmail.trim());
+      setForgotOpen(false);
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : 'Failed to reset password';
+      setForgotError(msg);
+    } finally {
+      setForgotLoading(false);
     }
   };
 
@@ -246,12 +322,21 @@ export default function AuthForm() {
 
               {/* Password */}
               <div>
-                <label
-                  htmlFor="login-password"
-                  className="block text-sm italic text-slate-800 mb-1"
-                >
-                  {t('auth.passwordLabel')}
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label
+                    htmlFor="login-password"
+                    className="block text-sm italic text-slate-800"
+                  >
+                    {t('auth.passwordLabel')}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={openForgotModal}
+                    className="text-xs font-medium text-[#0066CC] hover:underline cursor-pointer"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
                 <div className="relative">
                   <input
                     id="login-password"
@@ -371,6 +456,156 @@ export default function AuthForm() {
           </div>
         </div>
       </div>
+
+      {/* Forgot / Reset Password Modal */}
+      {forgotOpen && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  {forgotStep === 'email' ? 'Forgot Password' : 'Reset Password'}
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {forgotStep === 'email'
+                    ? 'Enter your registered email to receive a 6-digit reset code'
+                    : `Enter the 6-digit code and a new password for ${forgotEmail}`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setForgotOpen(false)}
+                className="p-1.5 hover:bg-slate-100 rounded-lg"
+              >
+                <X size={18} className="text-slate-500" />
+              </button>
+            </div>
+
+            {forgotStep === 'email' ? (
+              <form onSubmit={handleRequestResetCode} className="p-5 space-y-4">
+                {forgotError && (
+                  <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2">
+                    <AlertCircle size={14} className="flex-shrink-0" />
+                    <span>{forgotError}</span>
+                  </div>
+                )}
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Email Address
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={forgotEmail}
+                    onChange={(e) => setForgotEmail(e.target.value)}
+                    placeholder="user@pharmacare.et"
+                    className="w-full h-9 px-3 rounded border border-slate-300 text-sm focus:outline-none focus:border-[#0066CC]"
+                  />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setForgotOpen(false)}
+                    className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={forgotLoading}
+                    className="px-4 py-2 text-xs font-semibold bg-[#0066CC] hover:bg-[#0055AD] text-white rounded-lg disabled:opacity-60 inline-flex items-center gap-1.5"
+                  >
+                    {forgotLoading && <Loader2 size={13} className="animate-spin" />}
+                    Send Reset Code
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleConfirmPasswordReset} className="p-5 space-y-3.5">
+                {forgotError && (
+                  <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2">
+                    <AlertCircle size={14} className="flex-shrink-0" />
+                    <span>{forgotError}</span>
+                  </div>
+                )}
+                {devResetCode && (
+                  <div className="p-3 rounded-lg bg-blue-50 border border-blue-200 text-xs text-blue-800">
+                    Dev reset code: <span className="font-mono font-bold">{devResetCode}</span> (expires in 15 min)
+                  </div>
+                )}
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    6-Digit Reset Code
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={6}
+                    value={resetCode}
+                    onChange={(e) => setResetCode(e.target.value)}
+                    placeholder="123456"
+                    className="w-full h-9 px-3 rounded border border-slate-300 text-sm font-mono tracking-widest focus:outline-none focus:border-[#0066CC]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    New Password
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Minimum 6 characters"
+                    className="w-full h-9 px-3 rounded border border-slate-300 text-sm focus:outline-none focus:border-[#0066CC]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Confirm New Password
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Re-enter new password"
+                    className="w-full h-9 px-3 rounded border border-slate-300 text-sm focus:outline-none focus:border-[#0066CC]"
+                  />
+                </div>
+                <div className="flex justify-between items-center pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setForgotStep('email')}
+                    className="text-xs text-slate-500 hover:text-slate-700"
+                  >
+                    ← Back
+                  </button>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setForgotOpen(false)}
+                      className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={forgotLoading}
+                      className="px-4 py-2 text-xs font-semibold bg-[#0066CC] hover:bg-[#0055AD] text-white rounded-lg disabled:opacity-60 inline-flex items-center gap-1.5"
+                    >
+                      {forgotLoading && <Loader2 size={13} className="animate-spin" />}
+                      Reset Password
+                    </button>
+                  </div>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

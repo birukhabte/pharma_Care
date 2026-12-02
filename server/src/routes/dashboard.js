@@ -1,6 +1,7 @@
 const express = require('express');
 const authMiddleware = require('../middleware/auth');
 const Medicine = require('../models/Medicine');
+const Product = require('../models/Product');
 const Sale = require('../models/Sale');
 const Order = require('../models/Order');
 
@@ -129,14 +130,58 @@ router.get('/sales-trend', authMiddleware, (req, res) => {
   ]);
 });
 
-router.get('/top-medicines', authMiddleware, (req, res) => {
-  res.json([
-    { name: 'Dolo 650', revenue: 2840, units: 1420 },
-    { name: 'Amoxicillin', revenue: 2380, units: 340 },
-    { name: 'Atorvastatin', revenue: 1920, units: 240 },
-    { name: 'Metformin', revenue: 1680, units: 560 },
-    { name: 'Cetirizine', revenue: 1120, units: 800 }
-  ]);
+router.get('/inventory-by-category', authMiddleware, async (req, res) => {
+  try {
+    const [medAgg, prodAgg] = await Promise.all([
+      Medicine.aggregate([
+        { $group: { _id: '$category', units: { $sum: '$stockQty' }, items: { $sum: 1 } } }
+      ]),
+      Product.aggregate([
+        { $group: { _id: '$category', units: { $sum: '$currentStock' }, items: { $sum: 1 } } }
+      ])
+    ]);
+
+    const byCategory = {};
+    for (const row of [...medAgg, ...prodAgg]) {
+      const cat = String(row._id || 'Uncategorized').trim();
+      if (!byCategory[cat]) {
+        byCategory[cat] = { name: cat, units: 0, items: 0 };
+      }
+      byCategory[cat].units += Number(row.units) || 0;
+      byCategory[cat].items += Number(row.items) || 0;
+    }
+
+    const result = Object.values(byCategory)
+      .sort((a, b) => b.units - a.units)
+      .slice(0, 8);
+
+    res.json({ categories: result });
+  } catch (error) {
+    console.error('Error getting inventory by category:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+router.get('/top-medicines', authMiddleware, async (req, res) => {
+  try {
+    const agg = await Order.aggregate([
+      { $match: { status: 'completed' } },
+      { $unwind: '$items' },
+      {
+        $group: {
+          _id: '$items.name',
+          units: { $sum: '$items.quantity' },
+          revenue: { $sum: { $multiply: ['$items.price', '$items.quantity'] } }
+        }
+      },
+      { $sort: { units: -1 } },
+      { $limit: 5 },
+      { $project: { _id: 0, name: '$_id', units: 1, revenue: 1 } }
+    ]);
+    res.json(agg);
+  } catch (error) {
+    res.status(500).json({ error: 'Server error' });
+  }
 });
 
 router.get('/recent-sales', authMiddleware, async (req, res) => {

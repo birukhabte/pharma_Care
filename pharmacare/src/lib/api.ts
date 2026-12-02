@@ -137,6 +137,20 @@ class ApiClient {
     document.cookie = 'auth_token=; path=/; max-age=0';
   }
 
+  async forgotPassword(email: string) {
+    return this.request('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+  }
+
+  async resetPassword(email: string, code: string, newPassword: string) {
+    return this.request('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ email, code, newPassword }),
+    });
+  }
+
   // Medicines
   async getMedicines() {
     return this.request('/medicines');
@@ -183,6 +197,10 @@ class ApiClient {
   // Dashboard
   async getDashboardMetrics() {
     return this.request('/dashboard/metrics');
+  }
+
+  async getInventoryByCategory() {
+    return this.request('/dashboard/inventory-by-category');
   }
 
   async getSalesTrend() {

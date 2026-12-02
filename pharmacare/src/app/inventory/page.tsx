@@ -788,23 +788,28 @@ export default function InventoryPage() {
         </div>
       </div>
 
-      {/* Add Item Modal */}
+      {/* Add / Edit Item Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl shadow-modal w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-3xl max-h-[92vh] overflow-y-auto">
             {/* Modal Header */}
-            <div className="flex items-center justify-between p-6 border-b border-slate-200">
-              <div>
-                <h2 className="text-xl font-bold text-slate-800">
-                  {editingItem
-                    ? `Edit ${editingItem.type === 'medicine' ? 'Medicine' : 'Product'}`
-                    : activeTab === 'medicine'
-                      ? t('inventory.modal.addNewMedicine')
-                      : t('inventory.modal.addNewProduct')}
-                </h2>
-                <p className="text-sm text-slate-500 mt-0.5">
-                  {t('inventory.modal.subtitle')}
-                </p>
+            <div className="flex items-center justify-between px-6 py-5 border-b border-slate-200 bg-slate-50/70">
+              <div className="flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center flex-shrink-0">
+                  {activeTab === 'medicine' ? <Pill size={18} /> : <ShoppingBag size={18} />}
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900 tracking-tight">
+                    {editingItem
+                      ? `Edit ${editingItem.type === 'medicine' ? 'Medicine' : 'Product'}`
+                      : activeTab === 'medicine'
+                        ? t('inventory.modal.addNewMedicine')
+                        : t('inventory.modal.addNewProduct')}
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {t('inventory.modal.subtitle')}
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
@@ -812,37 +817,39 @@ export default function InventoryPage() {
                   setShowAddModal(false);
                   setEditingItem(null);
                 }}
-                className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+                className="p-2 hover:bg-slate-200/70 rounded-xl transition-colors text-slate-500 hover:text-slate-900"
               >
-                <X size={20} className="text-slate-500" />
+                <X size={18} />
               </button>
             </div>
 
             {!editingItem && (
-              <div className="px-6 pt-4 pb-0 flex gap-2 border-b border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => setAddModalMode('single')}
-                  className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
-                    addModalMode === 'single'
-                      ? 'border-[#0066CC] text-[#0066CC]'
-                      : 'border-transparent text-slate-500 hover:text-slate-700'
-                  }`}
-                >
-                  Single Item
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAddModalMode('bulk')}
-                  className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
-                    addModalMode === 'bulk'
-                      ? 'border-[#0066CC] text-[#0066CC]'
-                      : 'border-transparent text-slate-500 hover:text-slate-700'
-                  }`}
-                >
-                  <Upload size={14} />
-                  Bulk Upload (CSV)
-                </button>
+              <div className="px-6 pt-4 pb-0">
+                <div className="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200/80 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setAddModalMode('single')}
+                    className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition-all ${
+                      addModalMode === 'single'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-500 hover:text-slate-900'
+                    }`}
+                  >
+                    Single Item
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAddModalMode('bulk')}
+                    className={`flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold rounded-lg transition-all ${
+                      addModalMode === 'bulk'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-500 hover:text-slate-900'
+                    }`}
+                  >
+                    <Upload size={13} />
+                    Bulk Upload (CSV)
+                  </button>
+                </div>
               </div>
             )}
 
@@ -860,179 +867,208 @@ export default function InventoryPage() {
                 }}
               />
             ) : (
-            <form onSubmit={handleSaveItem} className="p-6 space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Product Name */}
-                <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                    {t('inventory.modal.productName')} <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    placeholder={t('inventory.modal.productNamePlaceholder')}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
-                  />
+              <form onSubmit={handleSaveItem} className="p-6 space-y-5">
+                {/* Section 1: Item Identity */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Item Identity
+                    </span>
+                    <span className="text-[11px] text-slate-400">Required fields marked *</span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
+                    <div className="md:col-span-6">
+                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                        {t('inventory.modal.productName')} <span className="text-slate-900">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={formData.name}
+                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                        placeholder={t('inventory.modal.productNamePlaceholder')}
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900 text-sm text-slate-900 placeholder:text-slate-400"
+                      />
+                    </div>
+                    <div className="md:col-span-3">
+                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                        {t('inventory.modal.category')} <span className="text-slate-900">*</span>
+                      </label>
+                      <select
+                        required
+                        value={formData.category}
+                        onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900 text-sm text-slate-900"
+                      >
+                        <option value="">{t('inventory.modal.selectCategory')}</option>
+                        {getCategoryOptions().map((cat) => (
+                          <option key={cat} value={cat}>
+                            {cat}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="md:col-span-3">
+                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                        {t('inventory.modal.sku')} <span className="text-slate-900">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={formData.sku}
+                        onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
+                        placeholder={t('inventory.modal.skuPlaceholder')}
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900 text-sm font-mono text-slate-900 placeholder:text-slate-400"
+                      />
+                    </div>
+                  </div>
                 </div>
 
-                {/* Category */}
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                    {t('inventory.modal.category')} <span className="text-red-500">*</span>
-                  </label>
-                  <select
-                    required
-                    value={formData.category}
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
-                  >
-                    <option value="">{t('inventory.modal.selectCategory')}</option>
-                    {getCategoryOptions().map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
+                {/* Section 2: Stock, Pricing & Storage */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3.5">
+                  <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Stock, Pricing &amp; Storage
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3.5">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                        {t('inventory.modal.currentStock')} <span className="text-slate-900">*</span>
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        min="0"
+                        value={formData.currentStock}
+                        onChange={(e) => setFormData({ ...formData, currentStock: e.target.value })}
+                        placeholder="0"
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900 text-sm tabular-nums text-slate-900 placeholder:text-slate-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                        {t('inventory.modal.unit')} <span className="text-slate-900">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={formData.unit}
+                        onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
+                        placeholder={t('inventory.modal.unitPlaceholder')}
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900 text-sm text-slate-900 placeholder:text-slate-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                        {t('inventory.modal.priceBirr')} <span className="text-slate-900">*</span>
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        min="0"
+                        step="0.01"
+                        value={formData.price}
+                        onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                        placeholder="0.00"
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900 text-sm tabular-nums text-slate-900 placeholder:text-slate-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                        {t('inventory.modal.storageLocation')} <span className="text-slate-900">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={formData.location}
+                        onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                        placeholder={t('inventory.modal.locationPlaceholder')}
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900 text-sm text-slate-900 placeholder:text-slate-400"
+                      />
+                    </div>
+                  </div>
                 </div>
 
-                {/* SKU */}
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                    {t('inventory.modal.sku')} <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.sku}
-                    onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
-                    placeholder={t('inventory.modal.skuPlaceholder')}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
-                  />
-                </div>
-
-                {/* Current Stock */}
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                    {t('inventory.modal.currentStock')} <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    min="0"
-                    value={formData.currentStock}
-                    onChange={(e) => setFormData({ ...formData, currentStock: e.target.value })}
-                    placeholder="0"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
-                  />
-                </div>
-
-                {/* Unit */}
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                    {t('inventory.modal.unit')} <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.unit}
-                    onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
-                    placeholder={t('inventory.modal.unitPlaceholder')}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
-                  />
-                </div>
-
-                {/* Price in Birr */}
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                    {t('inventory.modal.priceBirr')} <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    min="0"
-                    step="0.01"
-                    value={formData.price}
-                    onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-                    placeholder="0.00"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
-                  />
-                </div>
-
-                {/* Location */}
-                <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                    {t('inventory.modal.storageLocation')} <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.location}
-                    onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                    placeholder={t('inventory.modal.locationPlaceholder')}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
-                  />
-                </div>
-
-                {/* Production Date and Expiry Date - Only for Medicines */}
+                {/* Section 3: Shelf Life & Dates (Medicines only) */}
                 {activeTab === 'medicine' && (
-                  <>
-                    <div>
-                      <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                        {t('inventory.modal.productionDate')}
-                      </label>
-                      <input
-                        type="date"
-                        value={formData.productionDate}
-                        onChange={(e) => setFormData({ ...formData, productionDate: e.target.value })}
-                        className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
-                      />
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3.5">
+                    <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Shelf Life &amp; Dates
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                          {t('inventory.modal.productionDate')}
+                        </label>
+                        <input
+                          type="date"
+                          value={formData.productionDate}
+                          onChange={(e) => setFormData({ ...formData, productionDate: e.target.value })}
+                          className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900 text-sm text-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                          {t('inventory.modal.expiryDate')}
+                        </label>
+                        <input
+                          type="date"
+                          value={formData.expiryDate}
+                          onChange={(e) => setFormData({ ...formData, expiryDate: e.target.value })}
+                          min={formData.productionDate || undefined}
+                          className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900 text-sm text-slate-900"
+                        />
+                      </div>
                     </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                        {t('inventory.modal.expiryDate')}
-                      </label>
-                      <input
-                        type="date"
-                        value={formData.expiryDate}
-                        onChange={(e) => setFormData({ ...formData, expiryDate: e.target.value })}
-                        min={formData.productionDate || undefined}
-                        className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
-                      />
-                    </div>
-                  </>
+                  </div>
                 )}
-              </div>
 
-              {/* Modal Footer */}
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowAddModal(false);
-                    setEditingItem(null);
-                  }}
-                  className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
-                >
-                  {t('actions.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="px-4 py-2 text-sm font-medium bg-[#0066CC] text-white rounded-lg hover:bg-[#0055AD] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {loading
-                    ? editingItem
-                      ? 'Saving...'
-                      : t('inventory.modal.adding')
-                    : editingItem
-                      ? 'Save Changes'
-                      : t('inventory.addItem')}
-                </button>
-              </div>
-            </form>
+                {/* Live Summary Strip */}
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-600">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-semibold text-slate-900 truncate">
+                      {formData.name.trim() || 'Untitled item'}
+                    </span>
+                    <span className="text-slate-400">•</span>
+                    <span>{formData.category || 'No category'}</span>
+                  </div>
+                  <div className="flex items-center gap-3 font-mono tabular-nums">
+                    <span>
+                      Qty: <strong className="text-slate-900">{formData.currentStock || 0}</strong> {formData.unit || 'units'}
+                    </span>
+                    <span className="text-slate-400">|</span>
+                    <span>
+                      ETB <strong className="text-slate-900">{Number(formData.price || 0).toFixed(2)}</strong>
+                    </span>
+                  </div>
+                </div>
+
+                {/* Modal Footer */}
+                <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-200">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAddModal(false);
+                      setEditingItem(null);
+                    }}
+                    className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl transition-colors"
+                  >
+                    {t('actions.cancel')}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="px-5 py-2 text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {loading
+                      ? editingItem
+                        ? 'Saving...'
+                        : t('inventory.modal.adding')
+                      : editingItem
+                        ? 'Save Changes'
+                        : t('inventory.addItem')}
+                  </button>
+                </div>
+              </form>
             )}
           </div>
         </div>

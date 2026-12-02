@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import AppLayout from '@/components/AppLayout';
 import SalesReports from './components/SalesReports';
 import InventoryReports from './components/InventoryReports';
 import ExpiryReports from './components/ExpiryReports';
+import { api } from '@/lib/api';
 import { useTranslation } from '@/i18n';
 import {
   FileText,
@@ -28,6 +29,438 @@ import {
 type DateRange = '7d' | '30d' | '90d' | 'custom';
 type ReportType = 'sales' | 'inventory' | 'expiry' | 'purchase' | 'staff' | 'profit' | 'audit';
 type ExportFormat = 'pdf' | 'excel' | 'csv';
+
+interface DateRangeProps {
+  dateRange: { startDate: string; endDate: string };
+}
+
+function inDateRange(dateStr: string | undefined, range: { startDate: string; endDate: string }) {
+  if (!dateStr) return false;
+  const d = new Date(dateStr).getTime();
+  if (Number.isNaN(d)) return false;
+  const start = new Date(`${range.startDate}T00:00:00`).getTime();
+  const end = new Date(`${range.endDate}T23:59:59.999`).getTime();
+  return d >= start && d <= end;
+}
+
+function PurchaseReports({ dateRange }: DateRangeProps) {
+  const { t } = useTranslation();
+  const [orders, setOrders] = useState<any[]>([]);
+  const [activeSuppliers, setActiveSuppliers] = useState(0);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    Promise.all([api.getPurchaseOrders(), api.getSuppliers()])
+      .then(([poRes, supRes]) => {
+        if (!active) return;
+        const pos = poRes?.purchaseOrders || (Array.isArray(poRes) ? poRes : []);
+        const sups = supRes?.suppliers || (Array.isArray(supRes) ? supRes : []);
+        setOrders(pos.filter((po: any) => inDateRange(po.orderDate || po.createdAt, dateRange)));
+        setActiveSuppliers(sups.filter((s: any) => s.status === 'active').length);
+      })
+      .catch((err) => console.error('Failed to load purchase report:', err))
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [dateRange.startDate, dateRange.endDate]);
+
+  const totalPurchases = orders.reduce((sum, po) => sum + Number(po.totalAmount || 0), 0);
+  const pendingOrders = orders.filter((po) => po.status !== 'received' && po.status !== 'cancelled').length;
+
+  return (
+    <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-6">
+      <div className="flex items-center gap-3">
+        <ShoppingCart size={24} className="text-emerald-600" />
+        <div>
+          <h3 className="text-lg font-semibold text-slate-800">{t('reports.purchaseSection.title')}</h3>
+          <p className="text-sm text-slate-500">{t('reports.purchaseSection.subtitle')}</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-slate-50 rounded-lg p-4">
+          <h4 className="font-medium text-slate-700 text-sm">{t('reports.purchaseSection.totalPurchases')}</h4>
+          <p className="text-2xl font-bold text-slate-900 mt-1">
+            {t('common.currency')} {totalPurchases.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </p>
+          <p className="text-xs text-slate-500 mt-1">{orders.length} purchase order(s)</p>
+        </div>
+        <div className="bg-slate-50 rounded-lg p-4">
+          <h4 className="font-medium text-slate-700 text-sm">{t('reports.purchaseSection.activeSuppliers')}</h4>
+          <p className="text-2xl font-bold text-slate-900 mt-1">{activeSuppliers}</p>
+          <p className="text-xs text-slate-500 mt-1">{t('reports.purchaseSection.suppliersLabel')}</p>
+        </div>
+        <div className="bg-slate-50 rounded-lg p-4">
+          <h4 className="font-medium text-slate-700 text-sm">{t('reports.purchaseSection.pendingOrders')}</h4>
+          <p className="text-2xl font-bold text-slate-900 mt-1">{pendingOrders}</p>
+          <p className="text-xs text-slate-500 mt-1">{t('reports.purchaseSection.ordersLabel')}</p>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto border border-slate-100 rounded-lg">
+        <table className="w-full text-sm">
+          <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+            <tr>
+              <th className="text-left px-4 py-2.5">PO #</th>
+              <th className="text-left px-4 py-2.5">Supplier</th>
+              <th className="text-left px-4 py-2.5">Items</th>
+              <th className="text-right px-4 py-2.5">Total</th>
+              <th className="text-left px-4 py-2.5">Status</th>
+              <th className="text-left px-4 py-2.5">Date</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {loading ? (
+              <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-400">Loading purchase orders...</td></tr>
+            ) : orders.length === 0 ? (
+              <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-400">No purchase orders in selected period.</td></tr>
+            ) : (
+              orders.map((po) => (
+                <tr key={po._id} className="hover:bg-slate-50">
+                  <td className="px-4 py-2.5 font-mono text-xs font-semibold text-slate-800">{po.orderNumber || po._id?.slice(-6)}</td>
+                  <td className="px-4 py-2.5 text-slate-700">{po.supplierId?.name || 'Supplier'}</td>
+                  <td className="px-4 py-2.5 text-slate-600">{po.items?.length || 0}</td>
+                  <td className="px-4 py-2.5 text-right font-medium text-slate-800">
+                    {t('common.currency')} {Number(po.totalAmount || 0).toFixed(2)}
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 capitalize">
+                      {po.status}
+                    </span>
+                  </td>
+                  <td className="px-4 py-2.5 text-xs text-slate-500">
+                    {new Date(po.orderDate || po.createdAt).toLocaleDateString()}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function StaffReports({ dateRange }: DateRangeProps) {
+  const { t } = useTranslation();
+  const [users, setUsers] = useState<any[]>([]);
+  const [orders, setOrders] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    Promise.all([
+      api.getUsers(),
+      api.getOrders({ status: 'completed', startDate: dateRange.startDate, endDate: dateRange.endDate }),
+    ])
+      .then(([usersRes, ordersRes]) => {
+        if (!active) return;
+        setUsers(usersRes?.users || (Array.isArray(usersRes) ? usersRes : []));
+        setOrders(ordersRes?.orders || (Array.isArray(ordersRes) ? ordersRes : []));
+      })
+      .catch((err) => console.error('Failed to load staff report:', err))
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [dateRange.startDate, dateRange.endDate]);
+
+  const activeStaffCount = users.filter((u) => u.status === 'active').length;
+  const staffMap = new Map<string, { name: string; role: string; orders: number; totalSales: number }>();
+  for (const u of users) {
+    staffMap.set(u.fullName || u.email, {
+      name: u.fullName || u.email,
+      role: u.role || 'staff',
+      orders: 0,
+      totalSales: 0,
+    });
+  }
+  for (const o of orders) {
+    const name = o.completedByName || o.preparedByName || 'Staff';
+    const existing = staffMap.get(name) || { name, role: o.preparedByRole || 'staff', orders: 0, totalSales: 0 };
+    existing.orders += 1;
+    existing.totalSales += Number(o.totalAmount || 0);
+    staffMap.set(name, existing);
+  }
+  const staffRows = Array.from(staffMap.values()).sort((a, b) => b.totalSales - a.totalSales);
+  const topPerformer = staffRows[0];
+  const totalSales = orders.reduce((s, o) => s + Number(o.totalAmount || 0), 0);
+
+  return (
+    <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-6">
+      <div className="flex items-center gap-3">
+        <Users size={24} className="text-emerald-600" />
+        <div>
+          <h3 className="text-lg font-semibold text-slate-800">{t('reports.staffSection.title')}</h3>
+          <p className="text-sm text-slate-500">{t('reports.staffSection.subtitle')}</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-slate-50 rounded-lg p-4">
+          <h4 className="font-medium text-slate-700 text-sm">{t('reports.staffSection.activeStaff')}</h4>
+          <p className="text-2xl font-bold text-slate-900 mt-1">{activeStaffCount}</p>
+          <p className="text-xs text-slate-500 mt-1">{t('reports.staffSection.pharmacistsCashiers')}</p>
+        </div>
+        <div className="bg-slate-50 rounded-lg p-4">
+          <h4 className="font-medium text-slate-700 text-sm">{t('reports.staffSection.topPerformer')}</h4>
+          <p className="text-lg font-bold text-slate-900 mt-1">{topPerformer?.name || 'N/A'}</p>
+          <p className="text-xs text-slate-500 mt-1">
+            {t('common.currency')} {(topPerformer?.totalSales || 0).toFixed(2)} ({topPerformer?.orders || 0} orders)
+          </p>
+        </div>
+        <div className="bg-slate-50 rounded-lg p-4">
+          <h4 className="font-medium text-slate-700 text-sm">Completed Sales</h4>
+          <p className="text-2xl font-bold text-slate-900 mt-1">
+            {t('common.currency')} {totalSales.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </p>
+          <p className="text-xs text-slate-500 mt-1">{orders.length} completed order(s)</p>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto border border-slate-100 rounded-lg">
+        <table className="w-full text-sm">
+          <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+            <tr>
+              <th className="text-left px-4 py-2.5">Staff Member</th>
+              <th className="text-left px-4 py-2.5">Role</th>
+              <th className="text-right px-4 py-2.5">Orders</th>
+              <th className="text-right px-4 py-2.5">Total Sales</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {loading ? (
+              <tr><td colSpan={4} className="px-4 py-6 text-center text-slate-400">Loading staff performance...</td></tr>
+            ) : staffRows.length === 0 ? (
+              <tr><td colSpan={4} className="px-4 py-6 text-center text-slate-400">No staff data found.</td></tr>
+            ) : (
+              staffRows.map((row) => (
+                <tr key={row.name} className="hover:bg-slate-50">
+                  <td className="px-4 py-2.5 font-medium text-slate-800">{row.name}</td>
+                  <td className="px-4 py-2.5 text-slate-600 capitalize">{row.role}</td>
+                  <td className="px-4 py-2.5 text-right text-slate-700">{row.orders}</td>
+                  <td className="px-4 py-2.5 text-right font-semibold text-slate-800">
+                    {t('common.currency')} {row.totalSales.toFixed(2)}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function ProfitReports({ dateRange }: DateRangeProps) {
+  const { t } = useTranslation();
+  const [stats, setStats] = useState({
+    revenue: 0,
+    cogs: 0,
+    tax: 0,
+    grossProfit: 0,
+    netProfit: 0,
+    grossMargin: 0,
+    netMargin: 0,
+    orderCount: 0,
+  });
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    Promise.all([
+      api.getOrders({ status: 'completed', startDate: dateRange.startDate, endDate: dateRange.endDate }),
+      api.getMedicines(),
+      api.getProducts(),
+    ])
+      .then(([ordersRes, medsRes, prodsRes]) => {
+        if (!active) return;
+        const orders = ordersRes?.orders || (Array.isArray(ordersRes) ? ordersRes : []);
+        const meds = medsRes?.medicines || (Array.isArray(medsRes) ? medsRes : []);
+        const prods = prodsRes?.products || (Array.isArray(prodsRes) ? prodsRes : []);
+
+        const costMap = new Map<string, number>();
+        for (const m of meds) {
+          const cost = Number(m.costPrice || 0) > 0 ? Number(m.costPrice) : Number(m.unitPrice || 0) * 0.7;
+          costMap.set(String(m._id || m.id), cost);
+        }
+        for (const p of prods) {
+          const cost = Number(p.costPrice || 0) > 0 ? Number(p.costPrice) : Number(p.unitPrice || p.price || 0) * 0.7;
+          costMap.set(String(p._id || p.id), cost);
+        }
+
+        let revenue = 0;
+        let cogs = 0;
+        let tax = 0;
+        for (const o of orders) {
+          revenue += Number(o.totalAmount || 0);
+          tax += Number(o.taxAmount || 0);
+          for (const item of o.items || []) {
+            const qty = Number(item.quantity || 0);
+            const itemCost = costMap.get(String(item.medicineId || item.productId)) ?? Number(item.unitPrice || 0) * 0.7;
+            cogs += qty * itemCost;
+          }
+        }
+
+        const grossProfit = revenue - cogs;
+        const netProfit = revenue - cogs - tax;
+        const grossMargin = revenue > 0 ? (grossProfit / revenue) * 100 : 0;
+        const netMargin = revenue > 0 ? (netProfit / revenue) * 100 : 0;
+
+        setStats({
+          revenue,
+          cogs,
+          tax,
+          grossProfit,
+          netProfit,
+          grossMargin,
+          netMargin,
+          orderCount: orders.length,
+        });
+      })
+      .catch((err) => console.error('Failed to load profit report:', err))
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [dateRange.startDate, dateRange.endDate]);
+
+  return (
+    <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-6">
+      <div className="flex items-center gap-3">
+        <ProfitIcon size={24} className="text-emerald-600" />
+        <div>
+          <h3 className="text-lg font-semibold text-slate-800">{t('reports.profitSection.title')}</h3>
+          <p className="text-sm text-slate-500">
+            {loading ? 'Calculating financial summary...' : `Based on ${stats.orderCount} completed order(s)`}
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="bg-slate-50 rounded-lg p-4">
+          <h4 className="font-medium text-slate-700 text-sm">Total Revenue</h4>
+          <p className="text-2xl font-bold text-slate-900 mt-1">
+            {t('common.currency')} {stats.revenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </p>
+          <p className="text-xs text-slate-500 mt-1">{stats.orderCount} orders</p>
+        </div>
+        <div className="bg-emerald-50 rounded-lg p-4">
+          <h4 className="font-medium text-slate-800 text-sm">{t('reports.profitSection.grossProfit')}</h4>
+          <p className="text-2xl font-bold text-emerald-600 mt-1">
+            {t('common.currency')} {stats.grossProfit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </p>
+          <p className="text-xs text-slate-500 mt-1">{stats.grossMargin.toFixed(1)}% gross margin</p>
+        </div>
+        <div className="bg-blue-50 rounded-lg p-4">
+          <h4 className="font-medium text-slate-800 text-sm">{t('reports.profitSection.netProfit')}</h4>
+          <p className="text-2xl font-bold text-blue-600 mt-1">
+            {t('common.currency')} {stats.netProfit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </p>
+          <p className="text-xs text-slate-500 mt-1">{stats.netMargin.toFixed(1)}% net margin</p>
+        </div>
+        <div className="bg-amber-50 rounded-lg p-4">
+          <h4 className="font-medium text-slate-800 text-sm">COGS &amp; Tax</h4>
+          <p className="text-2xl font-bold text-amber-600 mt-1">
+            {t('common.currency')} {(stats.cogs + stats.tax).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </p>
+          <p className="text-xs text-slate-500 mt-1">
+            Cost: {stats.cogs.toFixed(2)} • Tax: {stats.tax.toFixed(2)}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AuditReports({ dateRange }: DateRangeProps) {
+  const { t } = useTranslation();
+  const [logs, setLogs] = useState<any[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    api
+      .get(`/audit-logs?startDate=${encodeURIComponent(dateRange.startDate)}&endDate=${encodeURIComponent(dateRange.endDate)}&limit=50`)
+      .then((res) => {
+        if (!active) return;
+        const list = res?.logs || (Array.isArray(res) ? res : []);
+        setLogs(list);
+        setTotal(res?.total ?? list.length);
+      })
+      .catch((err) => {
+        console.error('Failed to load audit logs:', err);
+        if (active) { setLogs([]); setTotal(0); }
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [dateRange.startDate, dateRange.endDate]);
+
+  const loginEvents = logs.filter((l) => String(l.action || '').toUpperCase().includes('LOGIN')).length;
+  const dataChanges = logs.filter((l) => !String(l.action || '').toUpperCase().includes('LOGIN')).length;
+
+  return (
+    <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-6">
+      <div className="flex items-center gap-3">
+        <Shield size={24} className="text-emerald-600" />
+        <div>
+          <h3 className="text-lg font-semibold text-slate-800">{t('reports.auditSection.title')}</h3>
+          <p className="text-sm text-slate-500">{t('reports.auditSection.subtitle')}</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-slate-50 rounded-lg p-4">
+          <h4 className="font-medium text-slate-700 text-sm">{t('reports.auditSection.loginSessions')}</h4>
+          <p className="text-2xl font-bold text-slate-900 mt-1">{loginEvents}</p>
+          <p className="text-xs text-slate-500 mt-1">In selected period</p>
+        </div>
+        <div className="bg-slate-50 rounded-lg p-4">
+          <h4 className="font-medium text-slate-700 text-sm">{t('reports.auditSection.dataChanges')}</h4>
+          <p className="text-2xl font-bold text-slate-900 mt-1">{dataChanges}</p>
+          <p className="text-xs text-slate-500 mt-1">{t('reports.auditSection.recordsModified')}</p>
+        </div>
+        <div className="bg-slate-50 rounded-lg p-4">
+          <h4 className="font-medium text-slate-700 text-sm">Total Logged Events</h4>
+          <p className="text-2xl font-bold text-slate-900 mt-1">{total}</p>
+          <p className="text-xs text-slate-500 mt-1">Recorded audit entries</p>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto border border-slate-100 rounded-lg">
+        <table className="w-full text-sm">
+          <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+            <tr>
+              <th className="text-left px-4 py-2.5">Timestamp</th>
+              <th className="text-left px-4 py-2.5">User</th>
+              <th className="text-left px-4 py-2.5">Action</th>
+              <th className="text-left px-4 py-2.5">Entity</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {loading ? (
+              <tr><td colSpan={4} className="px-4 py-6 text-center text-slate-400">Loading audit logs...</td></tr>
+            ) : logs.length === 0 ? (
+              <tr><td colSpan={4} className="px-4 py-6 text-center text-slate-400">No audit logs in selected period.</td></tr>
+            ) : (
+              logs.map((log) => (
+                <tr key={log._id} className="hover:bg-slate-50">
+                  <td className="px-4 py-2.5 text-xs text-slate-500">
+                    {new Date(log.timestamp || log.createdAt).toLocaleString()}
+                  </td>
+                  <td className="px-4 py-2.5 text-slate-800">{log.userId?.fullName || log.userEmail || 'System'}</td>
+                  <td className="px-4 py-2.5 font-mono text-xs text-slate-700">{log.action}</td>
+                  <td className="px-4 py-2.5 text-slate-600">{log.entity || log.resource || '-'}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
 
 export default function ReportsPage() {
   const { t } = useTranslation();
@@ -115,118 +548,17 @@ export default function ReportsPage() {
       case 'expiry':
         return <ExpiryReports />;
       case 'purchase':
-        return <PurchaseReports />;
+        return <PurchaseReports dateRange={dateRangeData} />;
       case 'staff':
-        return <StaffReports />;
+        return <StaffReports dateRange={dateRangeData} />;
       case 'profit':
-        return <ProfitReports />;
+        return <ProfitReports dateRange={dateRangeData} />;
       case 'audit':
-        return <AuditReports />;
+        return <AuditReports dateRange={dateRangeData} />;
       default:
         return <SalesReports dateRange={dateRangeData} />;
     }
   };
-
-  // Placeholder components for other report types
-  const PurchaseReports = () => (
-    <div className="bg-white rounded-xl border border-slate-200 p-8 text-center">
-      <ShoppingCart size={48} className="text-slate-400 mx-auto mb-4" />
-      <h3 className="text-lg font-semibold text-slate-800 mb-2">{t('reports.purchaseSection.title')}</h3>
-      <p className="text-slate-500 mb-4">{t('reports.purchaseSection.subtitle')}</p>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
-        <div className="bg-slate-50 rounded-lg p-4">
-          <h4 className="font-medium text-slate-800">{t('reports.purchaseSection.totalPurchases')}</h4>
-          <p className="text-2xl font-bold text-slate-800 mt-2">{t('common.currency')} 45,280</p>
-          <p className="text-sm text-slate-500">{t('reports.purchaseSection.thisMonth')}</p>
-        </div>
-        <div className="bg-slate-50 rounded-lg p-4">
-          <h4 className="font-medium text-slate-800">{t('reports.purchaseSection.activeSuppliers')}</h4>
-          <p className="text-2xl font-bold text-slate-800 mt-2">12</p>
-          <p className="text-sm text-slate-500">{t('reports.purchaseSection.suppliersLabel')}</p>
-        </div>
-        <div className="bg-slate-50 rounded-lg p-4">
-          <h4 className="font-medium text-slate-800">{t('reports.purchaseSection.pendingOrders')}</h4>
-          <p className="text-2xl font-bold text-slate-800 mt-2">8</p>
-          <p className="text-sm text-slate-500">{t('reports.purchaseSection.ordersLabel')}</p>
-        </div>
-      </div>
-    </div>
-  );
-
-  const StaffReports = () => (
-    <div className="bg-white rounded-xl border border-slate-200 p-8 text-center">
-      <Users size={48} className="text-slate-400 mx-auto mb-4" />
-      <h3 className="text-lg font-semibold text-slate-800 mb-2">{t('reports.staffSection.title')}</h3>
-      <p className="text-slate-500 mb-4">{t('reports.staffSection.subtitle')}</p>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
-        <div className="bg-slate-50 rounded-lg p-4">
-          <h4 className="font-medium text-slate-800">{t('reports.staffSection.activeStaff')}</h4>
-          <p className="text-2xl font-bold text-slate-800 mt-2">8</p>
-          <p className="text-sm text-slate-500">{t('reports.staffSection.pharmacistsCashiers')}</p>
-        </div>
-        <div className="bg-slate-50 rounded-lg p-4">
-          <h4 className="font-medium text-slate-800">{t('reports.staffSection.topPerformer')}</h4>
-          <p className="text-lg font-bold text-slate-800 mt-2">Sarah Ahmed</p>
-          <p className="text-sm text-slate-500">{t('reports.staffSection.salesAmount', { amount: `${t('common.currency')} 12,450` })}</p>
-        </div>
-        <div className="bg-slate-50 rounded-lg p-4">
-          <h4 className="font-medium text-slate-800">{t('reports.staffSection.avgPerformance')}</h4>
-          <p className="text-2xl font-bold text-slate-800 mt-2">94%</p>
-          <p className="text-sm text-slate-500">{t('reports.staffSection.efficiencyScore')}</p>
-        </div>
-      </div>
-    </div>
-  );
-
-  const ProfitReports = () => (
-    <div className="bg-white rounded-xl border border-slate-200 p-8 text-center">
-      <ProfitIcon size={48} className="text-slate-400 mx-auto mb-4" />
-      <h3 className="text-lg font-semibold text-slate-800 mb-2">{t('reports.profitSection.title')}</h3>
-      <p className="text-slate-500 mb-4">{t('reports.profitSection.subtitle')}</p>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
-        <div className="bg-emerald-50 rounded-lg p-4">
-          <h4 className="font-medium text-slate-800">{t('reports.profitSection.grossProfit')}</h4>
-          <p className="text-2xl font-bold text-emerald-600 mt-2">{t('common.currency')} 18,920</p>
-          <p className="text-sm text-slate-500">{t('reports.profitSection.margin42')}</p>
-        </div>
-        <div className="bg-blue-50 rounded-lg p-4">
-          <h4 className="font-medium text-slate-800">{t('reports.profitSection.netProfit')}</h4>
-          <p className="text-2xl font-bold text-blue-600 mt-2">{t('common.currency')} 12,680</p>
-          <p className="text-sm text-slate-500">{t('reports.profitSection.margin28')}</p>
-        </div>
-        <div className="bg-amber-50 rounded-lg p-4">
-          <h4 className="font-medium text-slate-800">{t('reports.profitSection.operatingCosts')}</h4>
-          <p className="text-2xl font-bold text-amber-600 mt-2">{t('common.currency')} 6,240</p>
-          <p className="text-sm text-slate-500">{t('reports.profitSection.revenue14')}</p>
-        </div>
-      </div>
-    </div>
-  );
-
-  const AuditReports = () => (
-    <div className="bg-white rounded-xl border border-slate-200 p-8 text-center">
-      <Shield size={48} className="text-slate-400 mx-auto mb-4" />
-      <h3 className="text-lg font-semibold text-slate-800 mb-2">{t('reports.auditSection.title')}</h3>
-      <p className="text-slate-500 mb-4">{t('reports.auditSection.subtitle')}</p>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
-        <div className="bg-slate-50 rounded-lg p-4">
-          <h4 className="font-medium text-slate-800">{t('reports.auditSection.loginSessions')}</h4>
-          <p className="text-2xl font-bold text-slate-800 mt-2">156</p>
-          <p className="text-sm text-slate-500">{t('reports.auditSection.thisWeek')}</p>
-        </div>
-        <div className="bg-slate-50 rounded-lg p-4">
-          <h4 className="font-medium text-slate-800">{t('reports.auditSection.dataChanges')}</h4>
-          <p className="text-2xl font-bold text-slate-800 mt-2">89</p>
-          <p className="text-sm text-slate-500">{t('reports.auditSection.recordsModified')}</p>
-        </div>
-        <div className="bg-slate-50 rounded-lg p-4">
-          <h4 className="font-medium text-slate-800">{t('reports.auditSection.securityEvents')}</h4>
-          <p className="text-2xl font-bold text-slate-800 mt-2">0</p>
-          <p className="text-sm text-slate-500">{t('reports.auditSection.noIssues')}</p>
-        </div>
-      </div>
-    </div>
-  );
 
   return (
     <AppLayout>

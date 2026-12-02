@@ -171,6 +171,7 @@ export default function SuppliersPage() {
   const [showPOModal, setShowPOModal] = useState(false);
   const [savingPO, setSavingPO] = useState(false);
   const [receivingPOId, setReceivingPOId] = useState<string | null>(null);
+  const [togglingSupplierId, setTogglingSupplierId] = useState<string | null>(null);
   const [purchaseOrders, setPurchaseOrders] = useState<any[]>([]);
   const [poMedicines, setPoMedicines] = useState<Array<{ _id: string; name: string; unitPrice?: number }>>([]);
   const [poProducts, setPoProducts] = useState<Array<{ _id: string; name: string; unitPrice?: number }>>([]);
@@ -433,8 +434,9 @@ export default function SuppliersPage() {
             <button
               type="button"
               onClick={() => {
+                const firstActiveSupplier = suppliers.find((s) => s.status === 'active');
                 setPoForm({
-                  supplierId: suppliers[0]?.id || '',
+                  supplierId: firstActiveSupplier?.id || '',
                   itemType: 'medicine',
                   itemMode: poMedicines.length > 0 ? 'existing' : 'new',
                   medicineId: poMedicines[0]?._id || '',
@@ -564,12 +566,13 @@ export default function SuppliersPage() {
                     </button>
                   </th>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">{t('suppliers.table.status')}</th>
+                  <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
                 {filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="text-center py-12 text-slate-400">
+                    <td colSpan={8} className="text-center py-12 text-slate-400">
                       {t('suppliers.empty')}
                     </td>
                   </tr>
@@ -615,6 +618,42 @@ export default function SuppliersPage() {
                             <span className={`w-1.5 h-1.5 rounded-full ${cfg.dot}`} />
                             {t(`suppliers.${supplier.status}`)}
                           </span>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <button
+                            type="button"
+                            disabled={togglingSupplierId === supplier.id}
+                            onClick={async () => {
+                              const nextStatus = supplier.status === 'active' ? 'inactive' : 'active';
+                              setTogglingSupplierId(supplier.id);
+                              try {
+                                await api.updateSupplier(supplier.id, { status: nextStatus });
+                                setSuppliers((prev) =>
+                                  prev.map((s) => (s.id === supplier.id ? { ...s, status: nextStatus } : s))
+                                );
+                                toast.success(
+                                  nextStatus === 'active'
+                                    ? `${supplier.name} activated`
+                                    : `${supplier.name} deactivated`
+                                );
+                              } catch (err: any) {
+                                toast.error(err?.message || 'Failed to update supplier status');
+                              } finally {
+                                setTogglingSupplierId(null);
+                              }
+                            }}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 ${
+                              supplier.status === 'active'
+                                ? 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                                : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                            }`}
+                          >
+                            {togglingSupplierId === supplier.id
+                              ? 'Updating...'
+                              : supplier.status === 'active'
+                              ? 'Deactivate'
+                              : 'Activate'}
+                          </button>
                         </td>
                       </tr>
                     );
@@ -730,10 +769,12 @@ export default function SuppliersPage() {
                   onChange={(e) => setPoForm({ ...poForm, supplierId: e.target.value })}
                   className="w-full h-11 px-3 border border-slate-200 rounded-lg text-sm bg-white"
                 >
-                  <option value="">Select supplier</option>
-                  {suppliers.map((s) => (
-                    <option key={s.id} value={s.id}>{s.name}</option>
-                  ))}
+                  <option value="">Select active supplier</option>
+                  {suppliers
+                    .filter((s) => s.status === 'active')
+                    .map((s) => (
+                      <option key={s.id} value={s.id}>{s.name}</option>
+                    ))}
                 </select>
               </div>
 

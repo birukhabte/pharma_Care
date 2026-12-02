@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import TablePagination from '@/components/ui/TablePagination';
+import { api } from '@/lib/api';
 import { useTranslation } from '@/i18n';
 import {
   Package,
@@ -37,143 +38,151 @@ interface InventoryItem {
 interface StockMovement {
   id: string;
   medicine: string;
-  type: 'purchase' | 'sale' | 'adjustment' | 'return' | 'expired';
+  type: string;
   quantity: number;
   date: string;
   reference: string;
   user: string;
 }
 
-const MOCK_INVENTORY: InventoryItem[] = [
-  {
-    id: '1',
-    name: 'Paracetamol 500mg',
-    category: 'Analgesics',
-    currentStock: 5,
-    minStock: 50,
-    maxStock: 500,
-    expiryDate: '2026-12-15',
-    batchNumber: 'PCM2024001',
-    status: 'low-stock',
-    lastMovement: {
-      type: 'out',
-      quantity: 45,
-      date: '2026-04-20',
-      reason: 'Sale'
-    }
-  },
-  {
-    id: '2',
-    name: 'Amoxicillin 250mg',
-    category: 'Antibiotics',
-    currentStock: 0,
-    minStock: 30,
-    maxStock: 300,
-    expiryDate: '2026-08-20',
-    batchNumber: 'AMX2024002',
-    status: 'out-of-stock',
-    lastMovement: {
-      type: 'out',
-      quantity: 15,
-      date: '2026-04-19',
-      reason: 'Sale'
-    }
-  },
-  {
-    id: '3',
-    name: 'Aspirin 100mg',
-    category: 'Cardiovascular',
-    currentStock: 25,
-    minStock: 20,
-    maxStock: 200,
-    expiryDate: '2026-05-10',
-    batchNumber: 'ASP2024003',
-    status: 'expiring-soon',
-    lastMovement: {
-      type: 'in',
-      quantity: 100,
-      date: '2026-04-15',
-      reason: 'Purchase'
-    }
-  },
-  {
-    id: '4',
-    name: 'Ibuprofen 400mg',
-    category: 'Analgesics',
-    currentStock: 10,
-    minStock: 25,
-    maxStock: 250,
-    expiryDate: '2026-03-30',
-    batchNumber: 'IBU2024004',
-    status: 'expired',
-    lastMovement: {
-      type: 'out',
-      quantity: 5,
-      date: '2026-04-18',
-      reason: 'Disposal'
-    }
-  }
-];
-
-const MOCK_MOVEMENTS: StockMovement[] = [
-  {
-    id: '1',
-    medicine: 'Paracetamol 500mg',
-    type: 'sale',
-    quantity: -45,
-    date: '2026-04-20',
-    reference: 'SALE-001',
-    user: 'Sarah Ahmed'
-  },
-  {
-    id: '2',
-    medicine: 'Aspirin 100mg',
-    type: 'purchase',
-    quantity: 100,
-    date: '2026-04-15',
-    reference: 'PO-2024-001',
-    user: 'John Doe'
-  },
-  {
-    id: '3',
-    medicine: 'Amoxicillin 250mg',
-    type: 'sale',
-    quantity: -15,
-    date: '2026-04-19',
-    reference: 'SALE-002',
-    user: 'Sarah Ahmed'
-  }
-];
-
 export default function InventoryReports() {
   const { t, locale } = useTranslation();
+  const [inventory, setInventory] = useState<InventoryItem[]>([]);
+  const [movements, setMovements] = useState<StockMovement[]>([]);
+  const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterCategory, setFilterCategory] = useState<string>('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
   useEffect(() => {
+    let active = true;
+    const loadData = async () => {
+      setLoading(true);
+      try {
+        const [medsRes, prodsRes, movRes] = await Promise.all([
+          api.getMedicines(),
+          api.getProducts(),
+          api.getStockMovements({ limit: 15 }),
+        ]);
+        if (!active) return;
+
+        const now = Date.now();
+        const soonThreshold = now + 90 * 24 * 60 * 60 * 1000;
+
+        const computeStatus = (qty: number, min: number, exp?: string): InventoryItem['status'] => {
+          if (qty === 0) return 'out-of-stock';
+          if (exp) {
+            const expTime = new Date(exp).getTime();
+            if (!Number.isNaN(expTime)) {
+              if (expTime < now) return 'expired';
+              if (expTime <= soonThreshold) return 'expiring-soon';
+            }
+          }
+          if (qty < min) return 'low-stock';
+          return 'in-stock';
+        };
+
+        const meds = (medsRes?.medicines || medsRes || []).map((m: any): InventoryItem => {
+          const currentStock = Number(m.stockQty ?? m.stock ?? 0);
+          const minStock = Number(m.reorderLevel ?? m.minStock ?? 10);
+          const maxStock = Number(m.maxStock ?? Math.max(1000, currentStock));
+          const expiryDate = m.expiryDate ? new Date(m.expiryDate).toISOString().split('T')[0] : undefined;
+          return {
+            id: m._id || m.id,
+            name: m.name,
+            category: m.category || 'General',
+            currentStock,
+            minStock,
+            maxStock,
+            expiryDate,
+            batchNumber: m.batchNumber || undefined,
+            status: computeStatus(currentStock, minStock, expiryDate),
+            lastMovement: {
+              type: 'in',
+              quantity: 0,
+              date: m.updatedAt || new Date().toISOString(),
+              reason: 'Updated',
+            },
+          };
+        });
+
+        const prods = (prodsRes?.products || prodsRes || []).map((p: any): InventoryItem => {
+          const currentStock = Number(p.currentStock ?? 0);
+          const minStock = Number(p.minStock ?? 10);
+          const maxStock = Number(p.maxStock ?? Math.max(1000, currentStock));
+          return {
+            id: p._id || p.id,
+            name: p.name,
+            category: p.category || 'General',
+            currentStock,
+            minStock,
+            maxStock,
+            status: computeStatus(currentStock, minStock),
+            lastMovement: {
+              type: 'in',
+              quantity: 0,
+              date: p.lastRestocked || p.updatedAt || new Date().toISOString(),
+              reason: 'Updated',
+            },
+          };
+        });
+
+        setInventory([...meds, ...prods]);
+
+        const rawMovements = movRes?.movements || (Array.isArray(movRes) ? movRes : []);
+        setMovements(
+          rawMovements.map((mv: any): StockMovement => {
+            const qty = Number(mv.quantity ?? 0);
+            const isOut = ['out', 'sale', 'expired', 'damaged'].includes(mv.type);
+            return {
+              id: mv._id || mv.id,
+              medicine: mv.medicineId?.name || mv.medicineName || 'Unknown Item',
+              type: mv.type || 'adjustment',
+              quantity: isOut ? -Math.abs(qty) : qty,
+              date: mv.createdAt || mv.date || new Date().toISOString(),
+              reference: mv.reason || mv.reference || mv.notes || 'Stock Movement',
+              user: mv.performedBy?.fullName || mv.userName || 'System',
+            };
+          })
+        );
+      } catch (err) {
+        console.error('Failed to load inventory report:', err);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    loadData();
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
     setCurrentPage(1);
   }, [filterStatus, filterCategory]);
 
+  const categories = useMemo(
+    () => Array.from(new Set(inventory.map((item) => item.category).filter(Boolean))).sort(),
+    [inventory]
+  );
+
   const inventoryStats = useMemo(() => {
-    const total = MOCK_INVENTORY.length;
-    const inStock = MOCK_INVENTORY.filter(item => item.status === 'in-stock').length;
-    const lowStock = MOCK_INVENTORY.filter(item => item.status === 'low-stock').length;
-    const outOfStock = MOCK_INVENTORY.filter(item => item.status === 'out-of-stock').length;
-    const expiringSoon = MOCK_INVENTORY.filter(item => item.status === 'expiring-soon').length;
-    const expired = MOCK_INVENTORY.filter(item => item.status === 'expired').length;
+    const total = inventory.length;
+    const inStock = inventory.filter(item => item.status === 'in-stock').length;
+    const lowStock = inventory.filter(item => item.status === 'low-stock').length;
+    const outOfStock = inventory.filter(item => item.status === 'out-of-stock').length;
+    const expiringSoon = inventory.filter(item => item.status === 'expiring-soon').length;
+    const expired = inventory.filter(item => item.status === 'expired').length;
 
     return { total, inStock, lowStock, outOfStock, expiringSoon, expired };
-  }, []);
+  }, [inventory]);
 
   const filteredInventory = useMemo(() => {
-    return MOCK_INVENTORY.filter(item => {
+    return inventory.filter(item => {
       const statusMatch = filterStatus === 'all' || item.status === filterStatus;
       const categoryMatch = filterCategory === 'all' || item.category === filterCategory;
       return statusMatch && categoryMatch;
     });
-  }, [filterStatus, filterCategory]);
+  }, [inventory, filterStatus, filterCategory]);
 
   const getStatusIcon = (status: string) => {
     switch (status) {
@@ -301,9 +310,9 @@ export default function InventoryReports() {
               className="text-sm border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-teal-500"
             >
               <option value="all">{t('reports.inventory.allCategories')}</option>
-              <option value="Analgesics">Analgesics</option>
-              <option value="Antibiotics">Antibiotics</option>
-              <option value="Cardiovascular">Cardiovascular</option>
+              {categories.map((cat) => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
             </select>
           </div>
         </div>
@@ -417,31 +426,37 @@ export default function InventoryReports() {
           </div>
           
           <div className="p-6 space-y-4">
-            {MOCK_MOVEMENTS.map((movement) => (
-              <div key={movement.id} className="flex items-start gap-3 p-3 bg-slate-50 rounded-lg">
-                <div className="flex-shrink-0 mt-0.5">
-                  {getMovementIcon(movement.type)}
+            {loading ? (
+              <p className="text-sm text-slate-400 text-center py-6">Loading stock movements...</p>
+            ) : movements.length === 0 ? (
+              <p className="text-sm text-slate-400 text-center py-6">No stock movements recorded yet.</p>
+            ) : (
+              movements.map((movement) => (
+                <div key={movement.id} className="flex items-start gap-3 p-3 bg-slate-50 rounded-lg">
+                  <div className="flex-shrink-0 mt-0.5">
+                    {getMovementIcon(movement.type)}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-slate-800 truncate">
+                      {movement.medicine}
+                    </p>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      {movement.type.charAt(0).toUpperCase() + movement.type.slice(1)} • {movement.reference}
+                    </p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      {new Date(movement.date).toLocaleDateString('en-ET')} by {movement.user}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className={`text-sm font-semibold ${
+                      movement.quantity > 0 ? 'text-emerald-600' : 'text-red-600'
+                    }`}>
+                      {movement.quantity > 0 ? '+' : ''}{movement.quantity}
+                    </p>
+                  </div>
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-slate-800 truncate">
-                    {movement.medicine}
-                  </p>
-                  <p className="text-xs text-slate-600 mt-0.5">
-                    {movement.type.charAt(0).toUpperCase() + movement.type.slice(1)} • {movement.reference}
-                  </p>
-                  <p className="text-xs text-slate-500 mt-1">
-                    {new Date(movement.date).toLocaleDateString('en-ET')} by {movement.user}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className={`text-sm font-semibold ${
-                    movement.quantity > 0 ? 'text-emerald-600' : 'text-red-600'
-                  }`}>
-                    {movement.quantity > 0 ? '+' : ''}{movement.quantity}
-                  </p>
-                </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       </div>

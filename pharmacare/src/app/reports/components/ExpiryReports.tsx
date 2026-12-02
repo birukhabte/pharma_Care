@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import TablePagination from '@/components/ui/TablePagination';
+import { api } from '@/lib/api';
 import { useTranslation } from '@/i18n';
 import {
   Clock,
@@ -39,84 +40,11 @@ interface BatchInfo {
   status: 'active' | 'expired' | 'returned' | 'disposed';
 }
 
-const MOCK_EXPIRY_ITEMS: ExpiryItem[] = [
-  {
-    id: '1',
-    name: 'Ibuprofen 400mg',
-    category: 'Analgesics',
-    batchNumber: 'IBU2024001',
-    quantity: 15,
-    expiryDate: '2026-03-30',
-    daysToExpiry: -21, // Expired
-    status: 'expired',
-    supplier: 'Ethio Pharma',
-    costValue: 450.00,
-    location: 'Shelf A-1'
-  },
-  {
-    id: '2',
-    name: 'Aspirin 100mg',
-    category: 'Cardiovascular',
-    batchNumber: 'ASP2024002',
-    quantity: 25,
-    expiryDate: '2026-05-10',
-    daysToExpiry: 14,
-    status: 'expiring-soon',
-    supplier: 'Addis Medical',
-    costValue: 375.00,
-    location: 'Shelf B-2'
-  },
-  {
-    id: '3',
-    name: 'Paracetamol 500mg',
-    category: 'Analgesics',
-    batchNumber: 'PCM2024003',
-    quantity: 80,
-    expiryDate: '2026-05-25',
-    daysToExpiry: 29,
-    status: 'expiring-this-month',
-    supplier: 'Habesha Health',
-    costValue: 960.00,
-    location: 'Shelf A-3'
-  },
-  {
-    id: '4',
-    name: 'Amoxicillin 250mg',
-    category: 'Antibiotics',
-    batchNumber: 'AMX2024004',
-    quantity: 45,
-    expiryDate: '2026-04-28',
-    daysToExpiry: 2,
-    status: 'expiring-soon',
-    supplier: 'Ethiopian Drug Supply',
-    costValue: 675.00,
-    location: 'Shelf C-1'
-  }
-];
-
-const MOCK_BATCHES: BatchInfo[] = [
-  {
-    batchNumber: 'IBU2024001',
-    medicine: 'Ibuprofen 400mg',
-    quantity: 15,
-    expiryDate: '2026-03-30',
-    productionDate: '2024-03-30',
-    supplier: 'Ethio Pharma',
-    status: 'expired'
-  },
-  {
-    batchNumber: 'ASP2024002',
-    medicine: 'Aspirin 100mg',
-    quantity: 25,
-    expiryDate: '2026-05-10',
-    productionDate: '2024-05-10',
-    supplier: 'Addis Medical',
-    status: 'active'
-  }
-];
-
 export default function ExpiryReports() {
   const { t, locale } = useTranslation();
+  const [expiryItems, setExpiryItems] = useState<ExpiryItem[]>([]);
+  const [batches, setBatches] = useState<BatchInfo[]>([]);
+  const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterCategory, setFilterCategory] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'expiry' | 'value' | 'quantity'>('expiry');
@@ -124,13 +52,80 @@ export default function ExpiryReports() {
   const [pageSize, setPageSize] = useState(10);
 
   useEffect(() => {
+    let active = true;
+    const loadExpiry = async () => {
+      setLoading(true);
+      try {
+        const res = await api.getMedicines();
+        if (!active) return;
+        const meds = res?.medicines || (Array.isArray(res) ? res : []);
+        const nowMs = Date.now();
+        const mappedItems: ExpiryItem[] = [];
+        const mappedBatches: BatchInfo[] = [];
+
+        for (const m of meds) {
+          if (!m.expiryDate) continue;
+          const expMs = new Date(m.expiryDate).getTime();
+          if (Number.isNaN(expMs)) continue;
+          const daysToExpiry = Math.ceil((expMs - nowMs) / (1000 * 60 * 60 * 24));
+          let status: ExpiryItem['status'] = 'good';
+          if (daysToExpiry < 0) status = 'expired';
+          else if (daysToExpiry <= 15) status = 'expiring-soon';
+          else if (daysToExpiry <= 30) status = 'expiring-this-month';
+
+          const quantity = Number(m.stockQty ?? 0);
+          const unitCost = Number(m.costPrice ?? m.unitPrice ?? 0);
+          const expiryDate = new Date(m.expiryDate).toISOString().split('T')[0];
+
+          mappedItems.push({
+            id: m._id || m.id,
+            name: m.name,
+            category: m.category || 'General',
+            batchNumber: m.batchNumber || 'N/A',
+            quantity,
+            expiryDate,
+            daysToExpiry,
+            status,
+            supplier: m.supplier || 'Unknown',
+            costValue: quantity * unitCost,
+            location: m.location || 'Pharmacy',
+          });
+
+          if (m.batchNumber) {
+            mappedBatches.push({
+              batchNumber: m.batchNumber,
+              medicine: m.name,
+              quantity,
+              expiryDate,
+              productionDate: m.productionDate
+                ? new Date(m.productionDate).toISOString().split('T')[0]
+                : (m.createdAt ? new Date(m.createdAt).toISOString().split('T')[0] : expiryDate),
+              supplier: m.supplier || 'Unknown',
+              status: daysToExpiry < 0 ? 'expired' : 'active',
+            });
+          }
+        }
+
+        setExpiryItems(mappedItems);
+        setBatches(mappedBatches);
+      } catch (err) {
+        console.error('Failed to load expiry report:', err);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    loadExpiry();
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
     setCurrentPage(1);
   }, [filterStatus, filterCategory, sortBy]);
 
   const expiryStats = useMemo(() => {
-    const expired = MOCK_EXPIRY_ITEMS.filter(item => item.status === 'expired');
-    const expiringSoon = MOCK_EXPIRY_ITEMS.filter(item => item.status === 'expiring-soon');
-    const expiringThisMonth = MOCK_EXPIRY_ITEMS.filter(item => item.status === 'expiring-this-month');
+    const expired = expiryItems.filter(item => item.status === 'expired');
+    const expiringSoon = expiryItems.filter(item => item.status === 'expiring-soon');
+    const expiringThisMonth = expiryItems.filter(item => item.status === 'expiring-this-month');
     
     const totalExpiredValue = expired.reduce((sum, item) => sum + item.costValue, 0);
     const totalExpiringSoonValue = expiringSoon.reduce((sum, item) => sum + item.costValue, 0);
@@ -144,10 +139,10 @@ export default function ExpiryReports() {
       totalExpiringSoonValue,
       totalAtRiskValue
     };
-  }, []);
+  }, [expiryItems]);
 
   const filteredItems = useMemo(() => {
-    let filtered = MOCK_EXPIRY_ITEMS.filter(item => {
+    let filtered = expiryItems.filter(item => {
       const statusMatch = filterStatus === 'all' || item.status === filterStatus;
       const categoryMatch = filterCategory === 'all' || item.category === filterCategory;
       return statusMatch && categoryMatch;
@@ -168,7 +163,7 @@ export default function ExpiryReports() {
     });
 
     return filtered;
-  }, [filterStatus, filterCategory, sortBy]);
+  }, [expiryItems, filterStatus, filterCategory, sortBy]);
 
   const getStatusIcon = (status: string) => {
     switch (status) {
@@ -426,38 +421,44 @@ export default function ExpiryReports() {
         </div>
         
         <div className="p-6 space-y-4">
-          {MOCK_BATCHES.map((batch, idx) => (
-            <div key={idx} className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
-              <div className="flex items-center gap-4">
-                <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-                  batch.status === 'expired' ? 'bg-red-100 text-red-600' :
-                  batch.status === 'active' ? 'bg-emerald-100 text-emerald-600' :
-                  'bg-slate-100 text-slate-600'
-                }`}>
-                  <Package size={20} />
+          {loading ? (
+            <p className="text-sm text-slate-400 text-center py-6">Loading batch tracking...</p>
+          ) : batches.length === 0 ? (
+            <p className="text-sm text-slate-400 text-center py-6">No batches with expiry dates found.</p>
+          ) : (
+            batches.map((batch, idx) => (
+              <div key={idx} className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                <div className="flex items-center gap-4">
+                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
+                    batch.status === 'expired' ? 'bg-red-100 text-red-600' :
+                    batch.status === 'active' ? 'bg-emerald-100 text-emerald-600' :
+                    'bg-slate-100 text-slate-600'
+                  }`}>
+                    <Package size={20} />
+                  </div>
+                  <div>
+                    <p className="font-medium text-slate-800">{batch.medicine}</p>
+                    <p className="text-sm text-slate-600">{t('reports.expiry.batchLabel', { batch: batch.batchNumber })}</p>
+                    <p className="text-xs text-slate-500">
+                      {t('reports.expiry.producedLabel', { date: new Date(batch.productionDate).toLocaleDateString(locale === 'am' ? 'am-ET' : 'en-US') })}
+                      Expires: {new Date(batch.expiryDate).toLocaleDateString('en-ET')}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="font-medium text-slate-800">{batch.medicine}</p>
-                  <p className="text-sm text-slate-600">{t('reports.expiry.batchLabel', { batch: batch.batchNumber })}</p>
-                  <p className="text-xs text-slate-500">
-                    {t('reports.expiry.producedLabel', { date: new Date(batch.productionDate).toLocaleDateString(locale === 'am' ? 'am-ET' : 'en-US') })}
-                    Expires: {new Date(batch.expiryDate).toLocaleDateString('en-ET')}
-                  </p>
+                <div className="text-right">
+                  <p className="text-sm font-semibold text-slate-800">{batch.quantity} units</p>
+                  <p className="text-xs text-slate-500">{batch.supplier}</p>
+                  <span className={`inline-block px-2 py-1 rounded-full text-xs font-medium mt-1 ${
+                    batch.status === 'expired' ? 'bg-red-100 text-red-700' :
+                    batch.status === 'active' ? 'bg-emerald-100 text-emerald-700' :
+                    'bg-slate-100 text-slate-700'
+                  }`}>
+                    {batch.status.charAt(0).toUpperCase() + batch.status.slice(1)}
+                  </span>
                 </div>
               </div>
-              <div className="text-right">
-                <p className="text-sm font-semibold text-slate-800">{batch.quantity} units</p>
-                <p className="text-xs text-slate-500">{batch.supplier}</p>
-                <span className={`inline-block px-2 py-1 rounded-full text-xs font-medium mt-1 ${
-                  batch.status === 'expired' ? 'bg-red-100 text-red-700' :
-                  batch.status === 'active' ? 'bg-emerald-100 text-emerald-700' :
-                  'bg-slate-100 text-slate-700'
-                }`}>
-                  {batch.status.charAt(0).toUpperCase() + batch.status.slice(1)}
-                </span>
-              </div>
-            </div>
-          ))}
+            ))
+          )}
         </div>
       </div>
     </div>

@@ -103,7 +103,7 @@ export default function InventoryPage() {
   const [medicines, setMedicines] = useState<InventoryItem[]>([]);
   const [products, setProducts] = useState<InventoryItem[]>([]);
   const [categories, setCategories] = useState<Array<{ _id: string; name: string; type: ItemType }>>([]);
-  const [suppliers, setSuppliers] = useState<Array<{ _id: string; name: string }>>([]);
+  const [suppliers, setSuppliers] = useState<Array<{ _id: string; name: string; status?: string }>>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [formData, setFormData] = useState({
@@ -1200,11 +1200,13 @@ export default function InventoryPage() {
                           !suppliers.some((s) => s.name === formData.supplier) && (
                             <option value={formData.supplier}>{formData.supplier}</option>
                           )}
-                        {suppliers.map((sup) => (
-                          <option key={sup._id} value={sup.name}>
-                            {sup.name}
-                          </option>
-                        ))}
+                        {suppliers
+                          .filter((sup) => !sup.status || sup.status === 'active')
+                          .map((sup) => (
+                            <option key={sup._id} value={sup.name}>
+                              {sup.name}
+                            </option>
+                          ))}
                       </select>
                     </div>
                   </div>

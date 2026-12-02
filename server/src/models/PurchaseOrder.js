@@ -64,6 +64,16 @@ const purchaseOrderSchema = new mongoose.Schema({
     enum: ['draft', 'pending', 'approved', 'ordered', 'partially_received', 'received', 'cancelled'],
     default: 'draft'
   },
+  paymentStatus: {
+    type: String,
+    enum: ['unpaid', 'partial', 'paid'],
+    default: 'unpaid'
+  },
+  paidAmount: {
+    type: Number,
+    default: 0,
+    min: 0
+  },
   subtotal: {
     type: Number,
     required: true,

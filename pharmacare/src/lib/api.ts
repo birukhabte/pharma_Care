@@ -670,6 +670,37 @@ class ApiClient {
       body: JSON.stringify(data),
     });
   }
+
+  // Reports & Expenses
+  async getReportFilters() {
+    return this.request('/reports/filters');
+  }
+
+  async getReport(endpoint: string, params?: Record<string, string | number | undefined>) {
+    const query = new URLSearchParams();
+    if (params) {
+      for (const [k, v] of Object.entries(params)) {
+        if (v !== undefined && v !== null && v !== '') {
+          query.append(k, String(v));
+        }
+      }
+    }
+    const qs = query.toString();
+    return this.request(`/reports/${endpoint}${qs ? `?${qs}` : ''}`);
+  }
+
+  async createExpense(data: Record<string, unknown>) {
+    return this.request('/expenses', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteExpense(id: string) {
+    return this.request(`/expenses/${id}`, {
+      method: 'DELETE',
+    });
+  }
 }
 
 export const api = new ApiClient();

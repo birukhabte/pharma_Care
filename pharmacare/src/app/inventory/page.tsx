@@ -22,6 +22,7 @@ import {
   Plus,
   Pencil,
   Trash2,
+  Eye,
   Upload,
   Download,
   ArrowLeftRight,
@@ -71,6 +72,7 @@ export default function InventoryPage() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [addModalMode, setAddModalMode] = useState<'single' | 'bulk'>('single');
   const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
+  const [viewingItem, setViewingItem] = useState<InventoryItem | null>(null);
   const [deletingItem, setDeletingItem] = useState<InventoryItem | null>(null);
   const [deletingLoading, setDeletingLoading] = useState(false);
   const [showCategoryModal, setShowCategoryModal] = useState(false);
@@ -802,11 +804,6 @@ export default function InventoryPage() {
                       {t('inventory.table.productName')} <ArrowUpDown size={12} />
                     </button>
                   </th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                    <button className="flex items-center gap-1 hover:text-slate-700" onClick={() => handleSort('category')}>
-                      {t('inventory.table.category')} <ArrowUpDown size={12} />
-                    </button>
-                  </th>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">{t('inventory.table.location')}</th>
                   {activeTab === 'medicine' && (
                     <>
@@ -819,26 +816,21 @@ export default function InventoryPage() {
                       {t('inventory.table.stockLevel')} <ArrowUpDown size={12} />
                     </button>
                   </th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                    <button className="flex items-center gap-1 hover:text-slate-700" onClick={() => handleSort('lastRestocked')}>
-                      {t('inventory.table.lastRestocked')} <ArrowUpDown size={12} />
-                    </button>
-                  </th>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">{t('inventory.table.status')}</th>
-                  <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
+                  <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Details</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
                 {loading ? (
                   <tr>
-                    <td colSpan={activeTab === 'medicine' ? 9 : 7} className="text-center py-12 text-slate-400">
+                    <td colSpan={activeTab === 'medicine' ? 7 : 5} className="text-center py-12 text-slate-400">
                       <RefreshCw size={20} className="animate-spin inline-block mr-2" />
                       {t('inventory.loading')}
                     </td>
                   </tr>
                 ) : filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={activeTab === 'medicine' ? 9 : 7} className="text-center py-12 text-slate-400">
+                    <td colSpan={activeTab === 'medicine' ? 7 : 5} className="text-center py-12 text-slate-400">
                       {tabFilteredData.length === 0 
                         ? t('inventory.emptyNoTabItems', { type: activeTab === 'medicine' ? t('inventory.typeMedicines') : t('inventory.typeProducts') })
                         : t('inventory.emptyNoMatch')}
@@ -860,7 +852,6 @@ export default function InventoryPage() {
                               {item.batchNumber ? ` • Batch: ${item.batchNumber}` : ''}
                             </p>
                           </td>
-                          <td className="px-4 py-3 text-slate-600">{item.category}</td>
                           <td className="px-4 py-3 text-slate-500 text-xs font-mono">{item.location}</td>
                           {activeTab === 'medicine' && (
                             <>
@@ -905,7 +896,6 @@ export default function InventoryPage() {
                             </div>
                             <p className="text-xs text-slate-400 mt-0.5">{t('inventory.minMax', { min: item.minStock, max: item.maxStock })}</p>
                           </td>
-                          <td className="px-4 py-3 text-slate-500 text-xs">{item.lastRestocked}</td>
                           <td className="px-4 py-3">
                             <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${cfg.color}`}>
                               <span className={`w-1.5 h-1.5 rounded-full ${cfg.dot}`} />
@@ -913,26 +903,15 @@ export default function InventoryPage() {
                             </span>
                           </td>
                           <td className="px-4 py-3 text-right">
-                            <div className="inline-flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => openEditModal(item)}
-                                className="p-2 text-[#1B4353] bg-[#E2EFF5] hover:bg-[#d2e4ee] rounded-lg transition-colors"
-                                title="Edit item"
-                                aria-label="Edit item"
-                              >
-                                <Pencil size={14} />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setDeletingItem(item)}
-                                className="p-2 text-red-700 bg-red-50 hover:bg-red-100 rounded-lg transition-colors"
-                                title="Delete item"
-                                aria-label="Delete item"
-                              >
-                                <Trash2 size={14} />
-                              </button>
-                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setViewingItem(item)}
+                              className="p-2 text-[#1B4353] bg-[#E2EFF5] hover:bg-[#d2e4ee] rounded-lg transition-colors"
+                              title="View details"
+                              aria-label="View details"
+                            >
+                              <Eye size={14} />
+                            </button>
                           </td>
                         </tr>
                       );
@@ -956,6 +935,110 @@ export default function InventoryPage() {
           )}
         </div>
       </div>
+
+      {/* View Item Details Modal */}
+      {viewingItem && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50/70">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center flex-shrink-0">
+                  {viewingItem.type === 'medicine' ? <Pill size={16} /> : <ShoppingBag size={16} />}
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">{viewingItem.name}</h2>
+                  <p className="text-xs text-slate-500 font-mono">
+                    {viewingItem.sku}
+                    {viewingItem.batchNumber ? ` • Batch: ${viewingItem.batchNumber}` : ''}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingItem(null)}
+                className="p-2 hover:bg-slate-200/70 rounded-xl transition-colors text-slate-500 hover:text-slate-900"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Supplier</p>
+                  <p className="font-medium text-slate-800 mt-1">{viewingItem.supplier || 'Unknown'}</p>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Category</p>
+                  <p className="font-medium text-slate-800 mt-1">{viewingItem.category}</p>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Last Restocked</p>
+                  <p className="font-medium text-slate-800 mt-1">{viewingItem.lastRestocked}</p>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Location</p>
+                  <p className="font-medium text-slate-800 mt-1 font-mono">{viewingItem.location}</p>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Stock Level</p>
+                  <p className="font-medium text-slate-800 mt-1 tabular-nums">
+                    {viewingItem.currentStock.toLocaleString()} {viewingItem.unit}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Unit Price</p>
+                  <p className="font-medium text-slate-800 mt-1 tabular-nums">
+                    ETB {(viewingItem.price ?? 0).toFixed(2)}
+                  </p>
+                </div>
+                {viewingItem.type === 'medicine' && (
+                  <>
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Production Date</p>
+                      <p className="font-medium text-slate-800 mt-1">{viewingItem.productionDate || t('common.na')}</p>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Expiry Date</p>
+                      <p className="font-medium text-slate-800 mt-1">{viewingItem.expiryDate || t('common.na')}</p>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <div className="pt-3 border-t border-slate-200 flex items-center justify-between gap-3">
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Actions</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = viewingItem;
+                      setViewingItem(null);
+                      openEditModal(target);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#1B4353] bg-[#E2EFF5] hover:bg-[#d2e4ee] rounded-lg transition-colors"
+                  >
+                    <Pencil size={13} />
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = viewingItem;
+                      setViewingItem(null);
+                      setDeletingItem(target);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 rounded-lg transition-colors"
+                  >
+                    <Trash2 size={13} />
+                    Delete
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Add / Edit Item Modal */}
       {showAddModal && (

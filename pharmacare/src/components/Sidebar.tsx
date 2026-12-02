@@ -205,27 +205,33 @@ const Sidebar = memo(function Sidebar({ collapsed, mobileOpen = false, onToggle 
       `}
       style={{ boxSizing: 'border-box' }}
     >
-      {/* Top User Profile Header (matching reference design) */}
+      {/* Top Company Logo Header */}
       <div
         className={`flex flex-col items-center justify-center flex-shrink-0 border-b border-white/10 ${
           isCollapsed ? 'py-4 px-2' : 'pt-6 pb-5 px-4'
         }`}
       >
-        <div
-          className={`rounded-full bg-[#D8E8F0] text-[#1B4353] font-bold flex items-center justify-center border-2 border-white/30 shadow-sm ${
-            isCollapsed ? 'w-9 h-9 text-xs' : 'w-14 h-14 text-lg'
-          }`}
-        >
-          {mounted ? userInitials : 'U'}
-        </div>
-        {!isCollapsed && mounted && (
-          <div className="mt-2.5 text-center min-w-0 w-full">
-            <p className="text-sm font-semibold text-white truncate">{userName}</p>
-            <p className="text-[11px] text-[#9FBAC6] truncate mt-0.5">
-              {userEmail || (userRole ? t(`roles.${userRole}`) : t('roles.user'))}
-            </p>
+        <Link href="/dashboard" className="flex flex-col items-center group">
+          <div
+            className={`rounded-2xl bg-[#3B3B3B] p-1 flex items-center justify-center shadow-sm ring-2 ring-white/20 transition-transform group-hover:scale-105 overflow-hidden ${
+              isCollapsed ? 'w-10 h-10' : 'w-14 h-14'
+            }`}
+          >
+            <AppLogo
+              src="/assets/images/company-logo.png"
+              size={isCollapsed ? 32 : 48}
+              className="rounded-xl overflow-hidden"
+            />
           </div>
-        )}
+          {!isCollapsed && (
+            <div className="mt-2.5 text-center min-w-0 w-full">
+              <p className="text-sm font-bold text-white tracking-tight truncate">PharmaCare</p>
+              <p className="text-[11px] text-[#9FBAC6] truncate mt-0.5">
+                Pharmacy Management
+              </p>
+            </div>
+          )}
+        </Link>
       </div>
 
       {/* Nav */}

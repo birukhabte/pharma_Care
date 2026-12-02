@@ -467,6 +467,68 @@ class ApiClient {
   async getNotificationStats() {
     return this.request('/notifications/stats');
   }
+
+  // Public Storefront Content
+  async getPublicContent() {
+    return this.request('/public-content');
+  }
+
+  async searchPublicCatalog(q?: string, category?: string) {
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    if (category && category !== 'all') params.set('category', category);
+    const qs = params.toString();
+    return this.request(`/public-content/search${qs ? `?${qs}` : ''}`);
+  }
+
+  async getAdminPublicContent() {
+    return this.request('/public-content/admin');
+  }
+
+  async createPublicItem(data: {
+    section: 'category' | 'deal' | 'recent';
+    name: string;
+    description?: string;
+    image: string;
+    price?: number;
+    originalPrice?: number;
+    discount?: string;
+    quantity?: string;
+    sortOrder?: number;
+    isActive?: boolean;
+  }) {
+    return this.request('/public-content', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updatePublicItem(
+    id: string,
+    data: Partial<{
+      section: 'category' | 'deal' | 'recent';
+      name: string;
+      description: string;
+      image: string;
+      price: number;
+      originalPrice: number | null;
+      discount: string;
+      quantity: string;
+      sortOrder: number;
+      isActive: boolean;
+    }>
+  ) {
+    return this.request(`/public-content/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deletePublicItem(id: string) {
+    return this.request(`/public-content/${id}`, {
+      method: 'DELETE',
+    });
+  }
 }
 
 export const api = new ApiClient();

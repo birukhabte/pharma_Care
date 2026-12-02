@@ -13,6 +13,7 @@ const ROUTE_GUARDS: Array<{ prefix: string; resource: Resource; roles?: string[]
   { prefix: '/prescriptions', resource: 'prescriptions', roles: ['admin', 'pharmacist'] },
   { prefix: '/reports', resource: 'reports' },
   { prefix: '/users', resource: 'users', roles: ['admin'] },
+  { prefix: '/storefront', resource: 'settings', roles: ['admin'] },
   { prefix: '/settings', resource: 'settings', roles: ['admin'] },
   { prefix: '/medicine-management', resource: 'medicines' },
   { prefix: '/customers', resource: 'customers' },

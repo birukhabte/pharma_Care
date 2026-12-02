@@ -7,7 +7,7 @@ import AppLogo from '@/components/ui/AppLogo';
 import { getUserRole, canRead } from '@/lib/permissions';
 import { api } from '@/lib/api';
 import { useTranslation } from '@/i18n';
-import { LayoutDashboard, Pill, ShoppingCart, BarChart3, Package, Users, Settings, ChevronLeft, ChevronRight, LogOut, Truck, ClipboardList, UserCog, Bell } from 'lucide-react';
+import { LayoutDashboard, Pill, ShoppingCart, BarChart3, Package, Users, Settings, ChevronLeft, ChevronRight, LogOut, Truck, ClipboardList, UserCog, Bell, Store } from 'lucide-react';
 
 interface NavItem {
   id: string;
@@ -89,6 +89,15 @@ const navItems: NavItem[] = [
     icon: <UserCog size={22} strokeWidth={2.5} />,
     group: 'system',
     resource: 'users',
+    requiredRoles: ['admin'],
+  },
+  {
+    id: 'nav-storefront',
+    label: 'Public Storefront',
+    href: '/storefront',
+    icon: <Store size={22} strokeWidth={2.5} />,
+    group: 'system',
+    resource: 'settings',
     requiredRoles: ['admin'],
   },
   {

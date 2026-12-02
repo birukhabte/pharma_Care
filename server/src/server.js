@@ -21,6 +21,7 @@ const productRoutes = require('./routes/products');
 const categoryRoutes = require('./routes/categories');
 const orderRoutes = require('./routes/orders');
 const userRoutes = require('./routes/users');
+const publicContentRoutes = require('./routes/publicContent');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -52,11 +53,12 @@ const corsOptions = {
 };
 
 app.use(cors(corsOptions));
-app.use(express.json());
+app.use(express.json({ limit: '5mb' }));
 app.use(localeMiddleware);
 
 // Register routes
 app.use('/api/auth', authRoutes);
+app.use('/api/public-content', publicContentRoutes);
 app.use('/api/medicines', medicineRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/suppliers', supplierRoutes);

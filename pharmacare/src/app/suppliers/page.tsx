@@ -135,6 +135,18 @@ export default function SuppliersPage() {
   const [sortKey, setSortKey] = useState<SortKey>('name');
   const [sortAsc, setSortAsc] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [showPOModal, setShowPOModal] = useState(false);
+  const [savingPO, setSavingPO] = useState(false);
+  const [receivingPOId, setReceivingPOId] = useState<string | null>(null);
+  const [purchaseOrders, setPurchaseOrders] = useState<any[]>([]);
+  const [poMedicines, setPoMedicines] = useState<Array<{ _id: string; name: string; unitPrice?: number }>>([]);
+  const [poForm, setPoForm] = useState({
+    supplierId: '',
+    medicineId: '',
+    quantity: '10',
+    unitPrice: '0',
+    batchNumber: '',
+  });
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -144,7 +156,72 @@ export default function SuppliersPage() {
 
   useEffect(() => {
     loadSuppliers();
+    loadPurchaseOrders();
+    api.getMedicines()
+      .then((res) => setPoMedicines(res.medicines || res || []))
+      .catch(() => {});
   }, []);
+
+  const loadPurchaseOrders = async () => {
+    try {
+      const res = await api.getPurchaseOrders();
+      setPurchaseOrders(res.orders || []);
+    } catch {
+      setPurchaseOrders([]);
+    }
+  };
+
+  const handleCreatePO = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const qty = Number(poForm.quantity);
+    const price = Number(poForm.unitPrice) || 0;
+    if (!poForm.supplierId || !poForm.medicineId || !Number.isFinite(qty) || qty <= 0) {
+      toast.error('Please select a supplier, medicine, and positive quantity');
+      return;
+    }
+    const med = poMedicines.find((m) => m._id === poForm.medicineId);
+    const total = qty * price;
+    setSavingPO(true);
+    try {
+      await api.createPurchaseOrder({
+        orderNumber: `PO-${Date.now().toString().slice(-6)}`,
+        supplierId: poForm.supplierId,
+        status: 'ordered',
+        items: [
+          {
+            medicineId: poForm.medicineId,
+            medicineName: med?.name || 'Medicine',
+            quantity: qty,
+            unitPrice: price,
+            totalPrice: total,
+            batchNumber: poForm.batchNumber.trim(),
+          },
+        ],
+        subtotal: total,
+        totalAmount: total,
+      });
+      toast.success('Purchase order created');
+      setShowPOModal(false);
+      await loadPurchaseOrders();
+    } catch (error: any) {
+      toast.error(error?.message || 'Failed to create purchase order');
+    } finally {
+      setSavingPO(false);
+    }
+  };
+
+  const handleReceivePO = async (poId: string) => {
+    setReceivingPOId(poId);
+    try {
+      await api.receivePurchaseOrder(poId);
+      toast.success('Stock received and inventory updated');
+      await loadPurchaseOrders();
+    } catch (error: any) {
+      toast.error(error?.message || 'Failed to receive purchase order');
+    } finally {
+      setReceivingPOId(null);
+    }
+  };
 
   const loadSuppliers = async () => {
     try {
@@ -254,13 +331,32 @@ export default function SuppliersPage() {
             <h1 className="text-2xl font-bold text-slate-800">{t('suppliers.title')}</h1>
             <p className="text-sm text-slate-500 mt-0.5">{t('suppliers.subtitle')}</p>
           </div>
-          <button
-            onClick={() => setShowModal(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition-colors"
-          >
-            <Plus size={15} />
-            {t('suppliers.addSupplier')}
-          </button>
+          <div className="flex items-center gap-3 flex-wrap">
+            <button
+              type="button"
+              onClick={() => {
+                setPoForm({
+                  supplierId: suppliers[0]?.id || '',
+                  medicineId: poMedicines[0]?._id || '',
+                  quantity: '10',
+                  unitPrice: String(poMedicines[0]?.unitPrice || 0),
+                  batchNumber: '',
+                });
+                setShowPOModal(true);
+              }}
+              className="flex items-center gap-2 px-4 py-2 bg-[#1B4353] text-white text-sm font-medium rounded-lg hover:bg-[#153542] transition-colors"
+            >
+              <Plus size={15} />
+              Purchase Stock (PO)
+            </button>
+            <button
+              onClick={() => setShowModal(true)}
+              className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition-colors"
+            >
+              <Plus size={15} />
+              {t('suppliers.addSupplier')}
+            </button>
+          </div>
         </div>
 
         {/* KPI Cards */}
@@ -433,9 +529,181 @@ export default function SuppliersPage() {
             />
           )}
         </div>
+        {/* Purchase Orders Section */}
+        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-bold text-slate-800">Purchase Orders</h2>
+              <p className="text-xs text-slate-500">Order stock from suppliers and receive into inventory</p>
+            </div>
+            <span className="text-xs font-medium text-slate-500">{purchaseOrders.length} orders</span>
+          </div>
+          {purchaseOrders.length === 0 ? (
+            <div className="p-8 text-center text-sm text-slate-400">
+              No purchase orders yet. Click &ldquo;Purchase Stock (PO)&rdquo; to create one.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-left text-xs text-slate-500 uppercase">
+                    <th className="px-4 py-3">Order #</th>
+                    <th className="px-4 py-3">Supplier</th>
+                    <th className="px-4 py-3">Items</th>
+                    <th className="px-4 py-3">Total</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {purchaseOrders.map((po: any) => (
+                    <tr key={po._id} className="hover:bg-slate-50">
+                      <td className="px-4 py-3 font-mono font-medium text-slate-800">{po.orderNumber}</td>
+                      <td className="px-4 py-3 text-slate-700">{po.supplierId?.name || 'Supplier'}</td>
+                      <td className="px-4 py-3 text-xs text-slate-600">
+                        {(po.items || []).map((it: any) => `${it.medicineName || 'Item'} × ${it.quantity}`).join(', ')}
+                      </td>
+                      <td className="px-4 py-3 font-mono font-semibold text-slate-800">
+                        ETB {Number(po.totalAmount || 0).toFixed(2)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium capitalize ${
+                          po.status === 'received'
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : 'bg-amber-100 text-amber-700'
+                        }`}>
+                          {po.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {po.status !== 'received' && (
+                          <button
+                            type="button"
+                            onClick={() => handleReceivePO(po._id)}
+                            disabled={receivingPOId === po._id}
+                            className="px-3 py-1.5 text-xs font-semibold bg-[#1B4353] hover:bg-[#153542] text-white rounded-lg disabled:opacity-50"
+                          >
+                            {receivingPOId === po._id ? 'Receiving...' : 'Receive Stock'}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       </div>
 
       {showModal && <AddSupplierModal onClose={() => setShowModal(false)} />}
+
+      {showPOModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Purchase Stock from Supplier</h3>
+                <p className="text-xs text-slate-500 mt-0.5">Create a new purchase order</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPOModal(false)}
+                className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-500"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={handleCreatePO} className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Supplier *</label>
+                <select
+                  required
+                  value={poForm.supplierId}
+                  onChange={(e) => setPoForm({ ...poForm, supplierId: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white"
+                >
+                  <option value="">Select supplier</option>
+                  {suppliers.map((s) => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Medicine *</label>
+                <select
+                  required
+                  value={poForm.medicineId}
+                  onChange={(e) => {
+                    const med = poMedicines.find((m) => m._id === e.target.value);
+                    setPoForm({
+                      ...poForm,
+                      medicineId: e.target.value,
+                      unitPrice: String(med?.unitPrice || 0),
+                    });
+                  }}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white"
+                >
+                  <option value="">Select medicine</option>
+                  {poMedicines.map((m) => (
+                    <option key={m._id} value={m._id}>{m.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Quantity *</label>
+                  <input
+                    type="number"
+                    required
+                    min="1"
+                    value={poForm.quantity}
+                    onChange={(e) => setPoForm({ ...poForm, quantity: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Unit Cost (ETB)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={poForm.unitPrice}
+                    onChange={(e) => setPoForm({ ...poForm, unitPrice: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Batch Number (optional)</label>
+                <input
+                  type="text"
+                  value={poForm.batchNumber}
+                  onChange={(e) => setPoForm({ ...poForm, batchNumber: e.target.value })}
+                  placeholder="e.g. BATCH-2026-01"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-mono"
+                />
+              </div>
+              <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setShowPOModal(false)}
+                  className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingPO}
+                  className="px-4 py-2 text-sm font-semibold bg-[#1B4353] hover:bg-[#153542] text-white rounded-lg disabled:opacity-50"
+                >
+                  {savingPO ? 'Creating...' : 'Create Order'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </AppLayout>
   );
 }

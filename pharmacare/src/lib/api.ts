@@ -486,6 +486,52 @@ class ApiClient {
     return this.request('/notifications/stats');
   }
 
+  // Stock Movements
+  async getStockMovements(params?: { medicineId?: string; type?: string; limit?: number }) {
+    const qs = new URLSearchParams();
+    if (params?.medicineId) qs.set('medicineId', params.medicineId);
+    if (params?.type) qs.set('type', params.type);
+    if (params?.limit) qs.set('limit', String(params.limit));
+    const q = qs.toString();
+    return this.request(`/stock-movements${q ? `?${q}` : ''}`);
+  }
+
+  async createStockMovement(data: {
+    medicineId: string;
+    type: 'in' | 'out' | 'adjustment' | 'return' | 'expired' | 'damaged';
+    quantity: number;
+    reason: string;
+    notes?: string;
+  }) {
+    return this.request('/stock-movements', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  // Purchase Orders
+  async getPurchaseOrders(params?: { status?: string; supplierId?: string }) {
+    const qs = new URLSearchParams();
+    if (params?.status) qs.set('status', params.status);
+    if (params?.supplierId) qs.set('supplierId', params.supplierId);
+    const q = qs.toString();
+    return this.request(`/purchase-orders${q ? `?${q}` : ''}`);
+  }
+
+  async createPurchaseOrder(data: Record<string, unknown>) {
+    return this.request('/purchase-orders', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async receivePurchaseOrder(id: string, data?: Record<string, unknown>) {
+    return this.request(`/purchase-orders/${id}/receive`, {
+      method: 'PATCH',
+      body: JSON.stringify(data || {}),
+    });
+  }
+
   // Public Storefront Content
   async getPublicContent() {
     return this.request('/public-content');

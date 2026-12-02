@@ -23,6 +23,8 @@ import {
   Trash2,
   Upload,
   Download,
+  ArrowLeftRight,
+  History,
   X,
 } from 'lucide-react';
 
@@ -42,6 +44,7 @@ interface InventoryItem {
   lastRestocked: string;
   status: 'in-stock' | 'low-stock' | 'out-of-stock' | 'overstocked';
   type: ItemType;
+  batchNumber?: string;
   productionDate?: string;
   expiryDate?: string;
 }
@@ -77,6 +80,20 @@ export default function InventoryPage() {
     type: 'medicine',
     description: '',
   });
+  const [showMovementModal, setShowMovementModal] = useState(false);
+  const [savingMovement, setSavingMovement] = useState(false);
+  const [movementMedSearch, setMovementMedSearch] = useState('');
+  const [movementDropdownOpen, setMovementDropdownOpen] = useState(false);
+  const [movementForm, setMovementForm] = useState({
+    medicineId: '',
+    type: 'in' as 'in' | 'out' | 'adjustment' | 'return' | 'expired' | 'damaged',
+    quantity: '',
+    reason: '',
+    notes: '',
+  });
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [movements, setMovements] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [medicines, setMedicines] = useState<InventoryItem[]>([]);
   const [products, setProducts] = useState<InventoryItem[]>([]);
@@ -92,6 +109,7 @@ export default function InventoryPage() {
     maxStock: '',
     unit: '',
     location: '',
+    batchNumber: '',
     productionDate: '',
     expiryDate: '',
     price: '',
@@ -151,6 +169,7 @@ export default function InventoryPage() {
           lastRestocked: med.updatedAt ? new Date(med.updatedAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
           status: calculateStatus(med.stockQty || med.stock || 0, med.reorderLevel || med.minStock || 0, med.maxStock || 1000),
           type: 'medicine',
+          batchNumber: med.batchNumber || '',
           productionDate: med.productionDate ? new Date(med.productionDate).toISOString().split('T')[0] : undefined,
           expiryDate: med.expiryDate ? new Date(med.expiryDate).toISOString().split('T')[0] : undefined
         };
@@ -227,6 +246,7 @@ export default function InventoryPage() {
       maxStock: '',
       unit: '',
       location: '',
+      batchNumber: '',
       productionDate: '',
       expiryDate: '',
       price: '',
@@ -258,6 +278,7 @@ export default function InventoryPage() {
       maxStock: String(item.maxStock ?? 1000),
       unit: item.unit || '',
       location: item.location || 'Pharmacy',
+      batchNumber: item.batchNumber || '',
       productionDate: item.productionDate || '',
       expiryDate: item.expiryDate || '',
       price: String(item.price ?? 0),
@@ -286,6 +307,7 @@ export default function InventoryPage() {
             costPrice: price * 0.7,
             dosageForm: formData.unit || 'Tablet',
             hsnCode: formData.sku,
+            batchNumber: formData.batchNumber.trim(),
             productionDate: formData.productionDate || undefined,
             expiryDate: formData.expiryDate || undefined,
           });
@@ -319,6 +341,7 @@ export default function InventoryPage() {
           dosageForm: formData.unit || 'Tablet',
           strength: 'N/A',
           hsnCode: formData.sku,
+          batchNumber: formData.batchNumber.trim(),
           productionDate: formData.productionDate || undefined,
           expiryDate: formData.expiryDate || undefined,
         });
@@ -373,6 +396,59 @@ export default function InventoryPage() {
       toast.error(error?.message || 'Failed to delete item');
     } finally {
       setDeletingLoading(false);
+    }
+  };
+
+  const openMovementModal = (medicineId = '') => {
+    setMovementForm({
+      medicineId: medicineId || medicines[0]?.id || '',
+      type: 'in',
+      quantity: '',
+      reason: '',
+      notes: '',
+    });
+    setMovementMedSearch('');
+    setMovementDropdownOpen(false);
+    setShowMovementModal(true);
+  };
+
+  const handleSaveMovement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const qty = Number(movementForm.quantity);
+    if (!movementForm.medicineId || !Number.isFinite(qty) || qty <= 0 || !movementForm.reason.trim()) {
+      toast.error('Please select a medicine, positive quantity, and reason');
+      return;
+    }
+    setSavingMovement(true);
+    try {
+      await api.createStockMovement({
+        medicineId: movementForm.medicineId,
+        type: movementForm.type,
+        quantity: qty,
+        reason: movementForm.reason.trim(),
+        notes: movementForm.notes.trim(),
+      });
+      await loadMedicines();
+      toast.success('Stock movement recorded');
+      setShowMovementModal(false);
+    } catch (error: any) {
+      toast.error(error?.message || 'Failed to record stock movement');
+    } finally {
+      setSavingMovement(false);
+    }
+  };
+
+  const openMovementHistory = async () => {
+    setShowHistoryModal(true);
+    setLoadingHistory(true);
+    try {
+      const res = await api.getStockMovements({ limit: 50 });
+      setMovements(res?.movements || []);
+    } catch (error: any) {
+      toast.error(error?.message || 'Failed to load stock movement history');
+      setMovements([]);
+    } finally {
+      setLoadingHistory(false);
     }
   };
 
@@ -516,6 +592,26 @@ export default function InventoryPage() {
               <Plus size={15} />
               Add Category
             </button>
+            {activeTab === 'medicine' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => openMovementModal()}
+                  className="flex items-center gap-2 px-4 py-2 bg-white border border-[#BFD5E0] text-[#1B4353] text-sm font-medium rounded-lg hover:bg-[#E2EFF5]/60 transition-colors"
+                >
+                  <ArrowLeftRight size={15} />
+                  Stock In / Out
+                </button>
+                <button
+                  type="button"
+                  onClick={openMovementHistory}
+                  className="flex items-center gap-2 px-4 py-2 bg-white border border-[#BFD5E0] text-[#1B4353] text-sm font-medium rounded-lg hover:bg-[#E2EFF5]/60 transition-colors"
+                >
+                  <History size={15} />
+                  History
+                </button>
+              </>
+            )}
             <button 
               onClick={() => activeTab === 'medicine' ? loadMedicines() : loadProducts()}
               disabled={loading}
@@ -723,7 +819,10 @@ export default function InventoryPage() {
                         <tr key={item.id} className="hover:bg-slate-50 transition-colors">
                           <td className="px-4 py-3">
                             <p className="font-medium text-slate-800">{item.name}</p>
-                            <p className="text-xs text-slate-400">{item.sku}</p>
+                            <p className="text-xs text-slate-400">
+                              {item.sku}
+                              {item.batchNumber ? ` • Batch: ${item.batchNumber}` : ''}
+                            </p>
                           </td>
                           <td className="px-4 py-3 text-slate-600">{item.category}</td>
                           <td className="px-4 py-3 text-slate-500 text-xs font-mono">{item.location}</td>
@@ -1022,13 +1121,25 @@ export default function InventoryPage() {
                   </div>
                 </div>
 
-                {/* Section 3: Shelf Life & Dates (Medicines only) */}
+                {/* Section 3: Batch & Shelf Life (Medicines only) */}
                 {activeTab === 'medicine' && (
                   <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3.5">
                     <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                      Shelf Life &amp; Dates
+                      Batch &amp; Shelf Life
                     </span>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                          Batch Number
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.batchNumber}
+                          onChange={(e) => setFormData({ ...formData, batchNumber: e.target.value })}
+                          placeholder="e.g. BATCH-2026-01"
+                          className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900 text-sm font-mono text-slate-900 placeholder:text-slate-400"
+                        />
+                      </div>
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                           {t('inventory.modal.productionDate')}
@@ -1251,6 +1362,303 @@ export default function InventoryPage() {
               >
                 {deletingLoading ? 'Deleting...' : 'Delete'}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Stock Movement Modal (Stock In / Out / Adjustment / Damage) */}
+      {showMovementModal && (() => {
+        const selectedMed = medicines.find((m) => m.id === movementForm.medicineId);
+        const currentQty = selectedMed?.currentStock ?? 0;
+        const delta = Number(movementForm.quantity) || 0;
+        const isAddition = movementForm.type === 'in' || movementForm.type === 'return';
+        const projectedQty = isAddition ? currentQty + delta : Math.max(0, currentQty - delta);
+
+        return (
+          <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-3xl max-h-[92vh] overflow-y-auto">
+              {/* Header */}
+              <div className="flex items-center justify-between px-6 py-5 border-b border-slate-200 bg-slate-50/70">
+                <div className="flex items-center gap-3.5">
+                  <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center flex-shrink-0">
+                    <ArrowLeftRight size={18} />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-slate-900 tracking-tight">Record Stock Movement</h3>
+                    <p className="text-xs text-slate-500 mt-0.5">Stock-in, stock-out, adjustment, or damage tracking</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowMovementModal(false)}
+                  className="p-2 hover:bg-slate-200/70 rounded-xl transition-colors text-slate-500 hover:text-slate-900"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveMovement} className="p-6 space-y-5">
+                {/* Medicine Select + Live Stock Preview */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3.5">
+                  <div className="relative">
+                    <label className="block text-xs font-semibold text-slate-700 mb-2">
+                      Medicine <span className="text-slate-900">*</span>
+                    </label>
+                    <div className="relative">
+                      <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={
+                          movementDropdownOpen
+                            ? movementMedSearch
+                            : selectedMed
+                              ? `${selectedMed.name} (Stock: ${selectedMed.currentStock})`
+                              : movementMedSearch
+                        }
+                        onFocus={() => {
+                          setMovementMedSearch('');
+                          setMovementDropdownOpen(true);
+                        }}
+                        onChange={(e) => {
+                          setMovementMedSearch(e.target.value);
+                          setMovementDropdownOpen(true);
+                        }}
+                        placeholder="Search medicine by name, SKU, or batch..."
+                        className="w-full h-12 pl-10 pr-10 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900"
+                      />
+                      {(movementMedSearch || selectedMed) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMovementMedSearch('');
+                            setMovementForm({ ...movementForm, medicineId: '' });
+                            setMovementDropdownOpen(true);
+                          }}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 rounded-lg"
+                          aria-label="Clear medicine"
+                        >
+                          <X size={15} />
+                        </button>
+                      )}
+                    </div>
+                    {movementDropdownOpen && (() => {
+                      const q = movementMedSearch.trim().toLowerCase();
+                      const filteredMeds = medicines.filter((m) =>
+                        !q ||
+                        m.name.toLowerCase().includes(q) ||
+                        m.sku.toLowerCase().includes(q) ||
+                        (m.batchNumber || '').toLowerCase().includes(q)
+                      );
+                      return (
+                        <div className="mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg max-h-52 overflow-y-auto divide-y divide-slate-100">
+                          {filteredMeds.length === 0 ? (
+                            <div className="px-4 py-3 text-xs text-slate-400 text-center">
+                              No matching medicine found
+                            </div>
+                          ) : (
+                            filteredMeds.map((m) => (
+                              <button
+                                key={m.id}
+                                type="button"
+                                onClick={() => {
+                                  setMovementForm({ ...movementForm, medicineId: m.id });
+                                  setMovementMedSearch('');
+                                  setMovementDropdownOpen(false);
+                                }}
+                                className={`w-full px-4 py-2.5 text-left flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors ${
+                                  movementForm.medicineId === m.id ? 'bg-slate-100' : ''
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <p className="text-sm font-medium text-slate-900 truncate">{m.name}</p>
+                                  <p className="text-xs text-slate-400 truncate">
+                                    {m.sku}{m.batchNumber ? ` • Batch: ${m.batchNumber}` : ''}
+                                  </p>
+                                </div>
+                                <span className="text-xs font-mono font-semibold text-slate-700 flex-shrink-0">
+                                  {m.currentStock} {m.unit}
+                                </span>
+                              </button>
+                            ))
+                          )}
+                        </div>
+                      );
+                    })()}
+                  </div>
+
+                  {selectedMed && (
+                    <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-white border border-slate-200 text-xs">
+                      <div>
+                        <span className="text-slate-500">Current Stock</span>
+                        <p className="text-sm font-bold text-slate-900 font-mono mt-0.5">
+                          {currentQty} {selectedMed.unit}
+                        </p>
+                      </div>
+                      <span className="text-slate-400 font-bold">→</span>
+                      <div className="text-right">
+                        <span className="text-slate-500">Projected After Movement</span>
+                        <p className="text-sm font-bold text-slate-900 font-mono mt-0.5">
+                          {projectedQty} {selectedMed.unit}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Movement Type Pills + Quantity */}
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-2">
+                      Movement Type <span className="text-slate-900">*</span>
+                    </label>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {([
+                        { id: 'in', label: 'Stock In (+)' },
+                        { id: 'out', label: 'Stock Out (-)' },
+                        { id: 'adjustment', label: 'Adjustment (-)' },
+                        { id: 'damaged', label: 'Damaged (-)' },
+                        { id: 'expired', label: 'Expired (-)' },
+                        { id: 'return', label: 'Return (+)' },
+                      ] as const).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setMovementForm({ ...movementForm, type: opt.id })}
+                          className={`h-11 px-3 rounded-xl border text-xs font-semibold transition-all ${
+                            movementForm.type === opt.id
+                              ? 'bg-slate-900 border-slate-900 text-white shadow-xs'
+                              : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-2">
+                        Quantity <span className="text-slate-900">*</span>
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        min="1"
+                        value={movementForm.quantity}
+                        onChange={(e) => setMovementForm({ ...movementForm, quantity: e.target.value })}
+                        placeholder="0"
+                        className="w-full h-12 px-4 bg-white border border-slate-200 rounded-xl text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-2">
+                        Reason <span className="text-slate-900">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={movementForm.reason}
+                        onChange={(e) => setMovementForm({ ...movementForm, reason: e.target.value })}
+                        placeholder="e.g. Damaged bottle, Audit count"
+                        className="w-full h-12 px-4 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-2">Notes</label>
+                    <textarea
+                      rows={3}
+                      value={movementForm.notes}
+                      onChange={(e) => setMovementForm({ ...movementForm, notes: e.target.value })}
+                      placeholder="Optional notes about batch, condition, or reference..."
+                      className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900 resize-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Footer */}
+                <div className="flex justify-end gap-2.5 pt-4 border-t border-slate-200">
+                  <button
+                    type="button"
+                    onClick={() => setShowMovementModal(false)}
+                    className="h-11 px-5 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingMovement}
+                    className="h-11 px-6 text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-xl transition-colors disabled:opacity-50"
+                  >
+                    {savingMovement ? 'Saving...' : 'Save Movement'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Stock Movement History Modal */}
+      {showHistoryModal && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Stock Movement History</h3>
+                <p className="text-xs text-slate-500 mt-0.5">Recent stock-in, stock-out, adjustments, and damage logs</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowHistoryModal(false)}
+                className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-500"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-5">
+              {loadingHistory ? (
+                <p className="text-center py-8 text-sm text-slate-400">Loading history...</p>
+              ) : movements.length === 0 ? (
+                <p className="text-center py-8 text-sm text-slate-400">No stock movements recorded yet.</p>
+              ) : (
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-left text-xs text-slate-500 uppercase">
+                      <th className="py-2 pr-3">Date</th>
+                      <th className="py-2 pr-3">Medicine</th>
+                      <th className="py-2 pr-3">Type</th>
+                      <th className="py-2 pr-3">Qty</th>
+                      <th className="py-2 pr-3">Stock</th>
+                      <th className="py-2">Reason</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {movements.map((mv: any) => (
+                      <tr key={mv._id}>
+                        <td className="py-2.5 pr-3 text-xs text-slate-500 whitespace-nowrap">
+                          {new Date(mv.date || mv.createdAt).toLocaleDateString()}
+                        </td>
+                        <td className="py-2.5 pr-3 font-medium text-slate-800">
+                          {mv.medicineId?.name || 'Medicine'}
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 capitalize">
+                            {mv.type}
+                          </span>
+                        </td>
+                        <td className="py-2.5 pr-3 font-mono text-slate-800">{mv.quantity}</td>
+                        <td className="py-2.5 pr-3 font-mono text-xs text-slate-600">
+                          {mv.previousStock} → {mv.newStock}
+                        </td>
+                        <td className="py-2.5 text-xs text-slate-600">{mv.reason}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </div>
           </div>
         </div>

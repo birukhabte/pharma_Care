@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const PurchaseOrder = require('../models/PurchaseOrder');
+const Medicine = require('../models/Medicine');
+const StockMovement = require('../models/StockMovement');
 const authenticate = require('../middleware/auth');
 const { checkPermission } = require('../middleware/rbac');
 
@@ -106,14 +108,61 @@ router.patch('/:id/approve', authenticate, checkPermission('purchase_orders', 'a
 // Receive purchase order
 router.patch('/:id/receive', authenticate, checkPermission('purchase_orders', 'update'), async (req, res) => {
   try {
-    const { receivedItems } = req.body;
+    const { receivedItems } = req.body || {};
     const order = await PurchaseOrder.findById(req.params.id);
     
     if (!order) {
       return res.status(404).json({ message: 'Purchase order not found' });
     }
+    if (order.status === 'received') {
+      return res.status(400).json({ message: 'Purchase order has already been received' });
+    }
 
-    const allReceived = receivedItems.every(item => item.received);
+    const itemsToReceive = Array.isArray(receivedItems) && receivedItems.length > 0
+      ? receivedItems
+      : order.items.map((it) => ({
+          medicineId: it.medicineId,
+          quantity: it.quantity,
+          batchNumber: it.batchNumber,
+          received: true,
+        }));
+
+    for (const rec of itemsToReceive) {
+      if (rec.received === false) continue;
+      const qty = Number(rec.quantity) || 0;
+      if (!rec.medicineId || qty <= 0) continue;
+
+      const medicine = await Medicine.findById(rec.medicineId);
+      if (!medicine) continue;
+
+      const previousStock = medicine.stockQty;
+      const newStock = previousStock + qty;
+      medicine.stockQty = newStock;
+      medicine.status = newStock === 0
+        ? 'out_of_stock'
+        : newStock <= medicine.reorderLevel
+          ? 'low_stock'
+          : 'active';
+      if (rec.batchNumber) {
+        medicine.batchNumber = String(rec.batchNumber).trim();
+      }
+      await medicine.save();
+
+      await StockMovement.create({
+        medicineId: medicine._id,
+        type: 'in',
+        quantity: qty,
+        previousStock,
+        newStock,
+        reason: `Purchase order ${order.orderNumber} received`,
+        referenceType: 'purchase',
+        referenceId: order._id,
+        referenceNumber: order.orderNumber,
+        performedBy: req.user.id,
+      });
+    }
+
+    const allReceived = itemsToReceive.every((item) => item.received !== false);
     
     order.status = allReceived ? 'received' : 'partially_received';
     order.actualDeliveryDate = new Date();

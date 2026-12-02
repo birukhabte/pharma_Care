@@ -77,6 +77,11 @@ const medicineSchema = new mongoose.Schema({
     enum: ['OTC', 'H', 'H1', 'X', 'G'],
     default: 'H'
   },
+  batchNumber: {
+    type: String,
+    trim: true,
+    default: ''
+  },
   productionDate: {
     type: Date
   },

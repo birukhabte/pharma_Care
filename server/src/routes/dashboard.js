@@ -61,10 +61,7 @@ async function fetchMetrics() {
             lowStock: [
               {
                 $match: {
-                  $or: [
-                    { stockQty: { $lt: 100 } },
-                    { $expr: { $lt: ['$stockQty', '$reorderLevel'] } }
-                  ]
+                  $expr: { $lte: ['$stockQty', { $ifNull: ['$reorderLevel', 10] }] }
                 }
               },
               { $count: 'count' }
@@ -86,7 +83,7 @@ async function fetchMetrics() {
         {
           $facet: {
             recent: [{ $count: 'count' }],
-            urgent: [{ $match: { priority: 'high' } }, { $count: 'count' }]
+            urgent: [{ $match: { priority: { $in: ['high', 'urgent'] } } }, { $count: 'count' }]
           }
         }
       ])
@@ -166,12 +163,9 @@ async function fetchInventoryByCategory() {
 async function fetchExpiryAlerts() {
   return getCached('dashboard:expiry-alerts', async () => {
     const lowStockMedicines = await Medicine.find({
-      $or: [
-        { stockQty: { $lt: 100 } },
-        { $expr: { $lt: ['$stockQty', '$reorderLevel'] } }
-      ]
+      $expr: { $lte: ['$stockQty', { $ifNull: ['$reorderLevel', 10] }] }
     })
-      .select('name stockQty reorderLevel expiryDate category')
+      .select('name stockQty reorderLevel expiryDate category batchNumber')
       .sort({ stockQty: 1 })
       .limit(20)
       .lean();
@@ -185,13 +179,13 @@ async function fetchExpiryAlerts() {
       return {
         id: medicine._id,
         medicineName: medicine.name,
-        batchNo: 'N/A',
+        batchNo: medicine.batchNumber || 'N/A',
         expiryDate: medicine.expiryDate ? new Date(medicine.expiryDate).toISOString().split('T')[0] : null,
         stockQty: medicine.stockQty,
         reorderLevel: medicine.reorderLevel,
         category: medicine.category,
         daysUntilExpiry,
-        alertType: medicine.stockQty < 100 ? 'low-stock' : 'reorder-level'
+        alertType: 'reorder-level'
       };
     });
   });
@@ -272,16 +266,15 @@ router.get('/metrics', authMiddleware, async (req, res) => {
   }
 });
 
-router.get('/sales-trend', authMiddleware, (req, res) => {
-  res.json([
-    { date: '2026-03-27', revenue: 11200, orders: 132 },
-    { date: '2026-03-28', revenue: 13400, orders: 156 },
-    { date: '2026-03-29', revenue: 10800, orders: 128 },
-    { date: '2026-03-30', revenue: 14200, orders: 168 },
-    { date: '2026-03-31', revenue: 12900, orders: 151 },
-    { date: '2026-04-01', revenue: 11500, orders: 139 },
-    { date: '2026-04-02', revenue: 12450, orders: 147 }
-  ]);
+router.get('/sales-trend', authMiddleware, async (req, res) => {
+  try {
+    const data = await fetchSalesTrend30d();
+    res.set('Cache-Control', 'private, max-age=15');
+    res.json(data?.salesData || []);
+  } catch (error) {
+    console.error('Dashboard sales-trend error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
 });
 
 router.get('/inventory-by-category', authMiddleware, async (req, res) => {

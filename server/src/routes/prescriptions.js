@@ -1,8 +1,11 @@
 const express = require('express');
 const router = express.Router();
 const Prescription = require('../models/Prescription');
+const Medicine = require('../models/Medicine');
+const StockMovement = require('../models/StockMovement');
 const authenticate = require('../middleware/auth');
 const { checkPermission } = require('../middleware/rbac');
+const withTransaction = require('../utils/withTransaction');
 
 // Get all prescriptions
 router.get('/', authenticate, checkPermission('prescriptions', 'read'), async (req, res) => {
@@ -59,7 +62,12 @@ router.get('/:id', authenticate, checkPermission('prescriptions', 'read'), async
 // Create prescription
 router.post('/', authenticate, checkPermission('prescriptions', 'create'), async (req, res) => {
   try {
-    const prescription = new Prescription(req.body);
+    const payload = { ...req.body };
+    if (!payload.prescriptionNumber || !String(payload.prescriptionNumber).trim()) {
+      const count = await Prescription.countDocuments();
+      payload.prescriptionNumber = `RX-${String(count + 1).padStart(4, '0')}`;
+    }
+    const prescription = new Prescription(payload);
     const newPrescription = await prescription.save();
     res.status(201).json(newPrescription);
   } catch (error) {
@@ -84,29 +92,71 @@ router.put('/:id', authenticate, checkPermission('prescriptions', 'update'), asy
   }
 });
 
-// Fill prescription
+// Fill or partially fill prescription
 router.patch('/:id/fill', authenticate, checkPermission('prescriptions', 'update'), async (req, res) => {
   try {
-    const { saleId } = req.body;
-    const prescription = await Prescription.findById(req.params.id);
-    
-    if (!prescription) {
-      return res.status(404).json({ message: 'Prescription not found' });
-    }
+    const { saleId, status: requestedStatus, deductStock = true } = req.body || {};
+    const targetStatus = requestedStatus === 'partially_filled' ? 'partially_filled' : 'filled';
 
-    if (!['pending', 'partially_filled'].includes(prescription.status)) {
-      return res.status(400).json({ message: `Cannot fill prescription with status '${prescription.status}'` });
-    }
+    const updated = await withTransaction(async (session) => {
+      const sOpt = session ? { session } : {};
+      const prescription = await Prescription.findById(req.params.id).session(session || null);
+      if (!prescription) {
+        const err = new Error('Prescription not found');
+        err.status = 404;
+        throw err;
+      }
+      if (!['pending', 'partially_filled'].includes(prescription.status)) {
+        const err = new Error(`Cannot fill prescription with status '${prescription.status}'`);
+        err.status = 400;
+        throw err;
+      }
+      if (prescription.expiryDate && new Date(prescription.expiryDate) < new Date()) {
+        const err = new Error('Cannot dispense an expired prescription');
+        err.status = 400;
+        throw err;
+      }
 
-    prescription.status = 'filled';
-    prescription.filledDate = new Date();
-    prescription.filledBy = req.user.id;
-    prescription.saleId = saleId;
+      if (targetStatus === 'filled' && deductStock) {
+        for (const item of prescription.medicines || []) {
+          if (!item.medicineId || !item.quantity) continue;
+          const med = await Medicine.findOneAndUpdate(
+            { _id: item.medicineId, stockQty: { $gte: item.quantity } },
+            { $inc: { stockQty: -item.quantity } },
+            { new: true, ...sOpt }
+          );
+          if (!med) {
+            const err = new Error(`Insufficient stock for prescribed medicine: ${item.medicineName}`);
+            err.status = 400;
+            throw err;
+          }
+          const prevStock = med.stockQty + item.quantity;
+          await StockMovement.create([{
+            medicineId: med._id,
+            type: 'out',
+            quantity: item.quantity,
+            previousStock: prevStock,
+            newStock: med.stockQty,
+            reason: `Prescription ${prescription.prescriptionNumber} dispensed`,
+            referenceType: 'prescription',
+            referenceId: prescription._id,
+            referenceNumber: prescription.prescriptionNumber,
+            performedBy: req.user.id,
+          }], sOpt);
+        }
+      }
 
-    await prescription.save();
-    res.json(prescription);
+      prescription.status = targetStatus;
+      prescription.filledDate = new Date();
+      prescription.filledBy = req.user.id;
+      if (saleId) prescription.saleId = saleId;
+      await prescription.save(sOpt);
+      return prescription;
+    });
+
+    res.json(updated);
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    res.status(error.status || 400).json({ message: error.message });
   }
 });
 

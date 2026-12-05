@@ -1,7 +1,7 @@
 // Frontend Role-Based Access Control
 
-export type Role = 'admin' | 'pharmacist' | 'inventory_manager' | 'cashier';
-export type Resource = 'users' | 'medicines' | 'sales' | 'reports' | 'suppliers' | 'settings' | 'dashboard' | 'customers' | 'prescriptions' | 'inventory';
+export type Role = 'admin' | 'pharmacist' | 'inventory_manager' | 'cashier' | 'accountant';
+export type Resource = 'users' | 'medicines' | 'sales' | 'reports' | 'suppliers' | 'settings' | 'dashboard' | 'customers' | 'prescriptions' | 'inventory' | 'notifications';
 export type Action = 'create' | 'read' | 'update' | 'delete' | 'export';
 
 const PERMISSIONS: Record<Role, Record<Resource, Action[]>> = {
@@ -16,7 +16,8 @@ const PERMISSIONS: Record<Role, Record<Resource, Action[]>> = {
     dashboard: ['read'],
     customers: ['create', 'read', 'update', 'delete'],
     prescriptions: ['create', 'read', 'update', 'delete'],
-    inventory: ['create', 'read', 'update', 'delete']
+    inventory: ['create', 'read', 'update', 'delete'],
+    notifications: ['read', 'update', 'delete']
   },
   
   // Pharmacist - Daily operations
@@ -30,7 +31,8 @@ const PERMISSIONS: Record<Role, Record<Resource, Action[]>> = {
     dashboard: ['read'],
     customers: ['read'],
     prescriptions: ['create', 'read', 'update'],
-    inventory: ['read']
+    inventory: ['read'],
+    notifications: ['read', 'update']
   },
   
   // Inventory Manager - Stock management
@@ -44,7 +46,8 @@ const PERMISSIONS: Record<Role, Record<Resource, Action[]>> = {
     dashboard: ['read'],
     customers: [],
     prescriptions: [],
-    inventory: ['create', 'read', 'update', 'delete']
+    inventory: ['create', 'read', 'update', 'delete'],
+    notifications: ['read', 'update']
   },
   
   // Cashier - Sales and checkout
@@ -58,7 +61,23 @@ const PERMISSIONS: Record<Role, Record<Resource, Action[]>> = {
     dashboard: ['read'],
     customers: ['read'],
     prescriptions: [],
-    inventory: ['read']
+    inventory: ['read'],
+    notifications: ['read', 'update']
+  },
+
+  // Accountant - Financial reporting & audit
+  accountant: {
+    users: [],
+    medicines: ['read'],
+    sales: ['read', 'export'],
+    reports: ['read', 'export'],
+    suppliers: ['read'],
+    settings: ['read'],
+    dashboard: ['read'],
+    customers: ['read'],
+    prescriptions: [],
+    inventory: ['read'],
+    notifications: ['read', 'update']
   }
 };
 
@@ -104,7 +123,8 @@ export const ROLE_LABELS: Record<Role, string> = {
   admin: 'Administrator',
   pharmacist: 'Pharmacist',
   inventory_manager: 'Inventory Manager',
-  cashier: 'Cashier'
+  cashier: 'Cashier',
+  accountant: 'Accountant'
 };
 
 // Role descriptions
@@ -112,7 +132,8 @@ export const ROLE_DESCRIPTIONS: Record<Role, string> = {
   admin: 'Full system control - manage users, medicines, sales, and settings',
   pharmacist: 'Daily operations - view medicines, process sales, generate invoices',
   inventory_manager: 'Stock management - add/update medicines, track inventory, monitor expiry',
-  cashier: 'Sales operations - process sales, view inventory, handle checkout'
+  cashier: 'Sales operations - process sales, view inventory, handle checkout',
+  accountant: 'Financial reporting, profit & loss, tax, and audit log review'
 };
 
 // Custom hook for permissions

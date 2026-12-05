@@ -61,10 +61,17 @@ const navItems: NavItem[] = [
     label: 'nav.prescriptions',
     href: '/prescriptions',
     icon: <ClipboardList size={22} strokeWidth={2.5} />,
-    badge: 3,
     group: 'main',
     resource: 'prescriptions',
     requiredRoles: ['admin', 'pharmacist'],
+  },
+  {
+    id: 'nav-customers',
+    label: 'Customers',
+    href: '/customers',
+    icon: <Users size={22} strokeWidth={2.5} />,
+    group: 'main',
+    resource: 'customers',
   },
   {
     id: 'nav-notifications',

@@ -3,11 +3,15 @@ const router = express.Router();
 const Order = require('../models/Order');
 const Medicine = require('../models/Medicine');
 const Product = require('../models/Product');
+const Batch = require('../models/Batch');
+const Customer = require('../models/Customer');
 const StockMovement = require('../models/StockMovement');
 const Settings = require('../models/Settings');
 const authenticate = require('../middleware/auth');
 const { checkPermission, requireRole } = require('../middleware/rbac');
 const notificationService = require('../services/notificationService');
+const withTransaction = require('../utils/withTransaction');
+const { logAudit } = require('../utils/auditLogger');
 
 // Get all pending orders (for cashier)
 router.get('/pending', authenticate, checkPermission('sales', 'read'), async (req, res) => {
@@ -221,16 +225,21 @@ router.post('/', authenticate, checkPermission('sales', 'create'), async (req, r
 
       const medicine = await Medicine.findById(item.medicineId).lean();
       if (medicine) {
+        if (medicine.expiryDate && new Date(medicine.expiryDate) <= new Date()) {
+          return res.status(400).json({ message: `Cannot sell expired medicine: ${medicine.name}` });
+        }
         if (medicine.stockQty < qty) {
           return res.status(400).json({ message: `Insufficient stock for ${medicine.name}. Available: ${medicine.stockQty}` });
         }
         const price = Number(medicine.unitPrice) || 0;
+        const costPrice = Number(medicine.costPrice) || 0;
         subtotal += price * qty;
         verifiedItems.push({
           medicineId: String(medicine._id),
           name: medicine.name,
           generic: medicine.genericName || item.generic || '',
           price,
+          costPrice,
           quantity: qty,
           category: medicine.category
         });
@@ -243,12 +252,14 @@ router.post('/', authenticate, checkPermission('sales', 'create'), async (req, r
           return res.status(400).json({ message: `Insufficient stock for ${product.name}. Available: ${product.currentStock}` });
         }
         const price = Number(product.unitPrice) || 0;
+        const costPrice = Number(product.costPrice) || 0;
         subtotal += price * qty;
         verifiedItems.push({
           medicineId: String(product._id),
           name: product.name,
           generic: item.generic || '',
           price,
+          costPrice,
           quantity: qty,
           category: product.category
         });
@@ -373,6 +384,9 @@ router.post('/:id/complete', authenticate, checkPermission('sales', 'create'), a
 
   try {
     const { paymentMethod, amountReceived, change } = req.body;
+    if (!['cash', 'card', 'mobile'].includes(paymentMethod)) {
+      return res.status(400).json({ message: 'Valid paymentMethod (cash, card, mobile) is required' });
+    }
     
     const order = await Order.findById(req.params.id);
     if (!order) {
@@ -381,130 +395,163 @@ router.post('/:id/complete', authenticate, checkPermission('sales', 'create'), a
     if (order.status !== 'pending') {
       return res.status(400).json({ message: 'Order is not pending' });
     }
+    const receivedNum = amountReceived !== undefined ? Number(amountReceived) : order.total;
+    if (paymentMethod === 'cash' && (!Number.isFinite(receivedNum) || receivedNum < order.total)) {
+      return res.status(400).json({ message: `Amount received (${receivedNum}) cannot be less than order total (${order.total})` });
+    }
 
     const soldItems = [];
     const soldOutItems = [];
     const stockNotifications = [];
 
-    for (const item of order.items) {
-      // Try atomic decrement on Medicine first
-      const medicine = await Medicine.findOneAndUpdate(
-        { _id: item.medicineId, stockQty: { $gte: item.quantity } },
-        { $inc: { stockQty: -item.quantity } },
-        { new: true }
-      );
+    const completedOrder = await withTransaction(async (session) => {
+      const sOpt = session ? { session } : {};
 
-      if (medicine) {
-        decrementedItems.push({ type: 'medicine', id: medicine._id, quantity: item.quantity });
-        const oldStock = medicine.stockQty + item.quantity;
-
-        const nextStatus = medicine.stockQty === 0
-          ? 'out_of_stock'
-          : medicine.stockQty <= medicine.reorderLevel
-            ? 'low_stock'
-            : medicine.status;
-        if (nextStatus !== medicine.status) {
-          await Medicine.findByIdAndUpdate(medicine._id, { status: nextStatus });
-          medicine.status = nextStatus;
+      for (const item of order.items) {
+        const medCheck = await Medicine.findById(item.medicineId).select('name expiryDate').session(session || null).lean();
+        if (medCheck && medCheck.expiryDate && new Date(medCheck.expiryDate) <= new Date()) {
+          const err = new Error(`Cannot sell expired medicine: ${medCheck.name}`);
+          err.status = 400;
+          throw err;
         }
 
-        soldItems.push({ name: medicine.name, quantity: item.quantity, newStock: medicine.stockQty });
-        if (medicine.stockQty === 0) {
-          soldOutItems.push(medicine.name);
-          if (oldStock > 0) stockNotifications.push(() => notificationService.notifyOutOfStock(medicine));
-        } else if (medicine.stockQty <= medicine.reorderLevel && oldStock > medicine.reorderLevel) {
-          stockNotifications.push(() => notificationService.notifyLowStock(medicine));
+        // Try atomic decrement on Medicine first
+        const medicine = await Medicine.findOneAndUpdate(
+          { _id: item.medicineId, stockQty: { $gte: item.quantity } },
+          { $inc: { stockQty: -item.quantity } },
+          { new: true, ...sOpt }
+        );
+
+        if (medicine) {
+          if (!session) decrementedItems.push({ type: 'medicine', id: medicine._id, quantity: item.quantity });
+          const oldStock = medicine.stockQty + item.quantity;
+
+          const nextStatus = medicine.stockQty === 0
+            ? 'out_of_stock'
+            : medicine.stockQty <= medicine.reorderLevel
+              ? 'low_stock'
+              : medicine.status;
+          if (nextStatus !== medicine.status) {
+            await Medicine.findByIdAndUpdate(medicine._id, { status: nextStatus }, sOpt);
+            medicine.status = nextStatus;
+          }
+
+          // FEFO: deduct from active non-recalled Batch records (earliest expiry first) if any exist
+          const activeBatches = await Batch.find({
+            medicine: medicine._id,
+            status: { $in: ['active', 'expiring_soon'] },
+            remainingQty: { $gt: 0 },
+            expiryDate: { $gt: new Date() },
+          })
+            .sort({ expiryDate: 1 })
+            .session(session || null);
+          let toDeduct = item.quantity;
+          for (const b of activeBatches) {
+            if (toDeduct <= 0) break;
+            const take = Math.min(b.remainingQty, toDeduct);
+            b.remainingQty -= take;
+            toDeduct -= take;
+            await b.save(sOpt);
+          }
+
+          soldItems.push({ name: medicine.name, quantity: item.quantity, newStock: medicine.stockQty });
+          if (medicine.stockQty === 0) {
+            soldOutItems.push(medicine.name);
+            if (oldStock > 0) stockNotifications.push(() => notificationService.notifyOutOfStock(medicine));
+          } else if (medicine.stockQty <= medicine.reorderLevel && oldStock > medicine.reorderLevel) {
+            stockNotifications.push(() => notificationService.notifyLowStock(medicine));
+          }
+          continue;
         }
-        continue;
-      }
 
-      // Check if medicine exists (means insufficient stock)
-      const existingMedicine = await Medicine.findById(item.medicineId).select('name stockQty').lean();
-      if (existingMedicine) {
-        await rollbackStock();
-        return res.status(400).json({
-          message: `Insufficient stock for ${item.name}. Available: ${existingMedicine.stockQty}, Required: ${item.quantity}`
-        });
-      }
-
-      // Try atomic decrement on Product
-      const product = await Product.findOneAndUpdate(
-        { _id: item.medicineId, currentStock: { $gte: item.quantity } },
-        { $inc: { currentStock: -item.quantity } },
-        { new: true }
-      );
-
-      if (product) {
-        decrementedItems.push({ type: 'product', id: product._id, quantity: item.quantity });
-        const oldStock = product.currentStock + item.quantity;
-
-        const nextStatus = product.currentStock === 0
-          ? 'out-of-stock'
-          : product.currentStock < product.minStock
-            ? 'low-stock'
-            : product.currentStock > product.maxStock
-              ? 'overstocked'
-              : 'in-stock';
-        if (nextStatus !== product.status) {
-          await Product.findByIdAndUpdate(product._id, { status: nextStatus });
-          product.status = nextStatus;
+        // Check if medicine exists (means insufficient stock)
+        const existingMedicine = await Medicine.findById(item.medicineId).select('name stockQty').session(session || null).lean();
+        if (existingMedicine) {
+          const err = new Error(`Insufficient stock for ${item.name}. Available: ${existingMedicine.stockQty}, Required: ${item.quantity}`);
+          err.status = 400;
+          throw err;
         }
 
-        soldItems.push({ name: product.name, quantity: item.quantity, newStock: product.currentStock });
-        if (product.currentStock === 0) {
-          soldOutItems.push(product.name);
-          if (oldStock > 0) {
-            stockNotifications.push(() => notificationService.notifyOutOfStock({
+        // Try atomic decrement on Product
+        const product = await Product.findOneAndUpdate(
+          { _id: item.medicineId, currentStock: { $gte: item.quantity } },
+          { $inc: { currentStock: -item.quantity } },
+          { new: true, ...sOpt }
+        );
+
+        if (product) {
+          if (!session) decrementedItems.push({ type: 'product', id: product._id, quantity: item.quantity });
+          const oldStock = product.currentStock + item.quantity;
+
+          const nextStatus = product.currentStock === 0
+            ? 'out-of-stock'
+            : product.currentStock < product.minStock
+              ? 'low-stock'
+              : product.currentStock > product.maxStock
+                ? 'overstocked'
+                : 'in-stock';
+          if (nextStatus !== product.status) {
+            await Product.findByIdAndUpdate(product._id, { status: nextStatus }, sOpt);
+            product.status = nextStatus;
+          }
+
+          soldItems.push({ name: product.name, quantity: item.quantity, newStock: product.currentStock });
+          if (product.currentStock === 0) {
+            soldOutItems.push(product.name);
+            if (oldStock > 0) {
+              stockNotifications.push(() => notificationService.notifyOutOfStock({
+                _id: product._id,
+                name: product.name,
+                strength: '',
+                stockQty: product.currentStock
+              }));
+            }
+          } else if (product.currentStock < product.minStock && oldStock >= product.minStock) {
+            stockNotifications.push(() => notificationService.notifyLowStock({
               _id: product._id,
               name: product.name,
               strength: '',
-              stockQty: product.currentStock
+              stockQty: product.currentStock,
+              reorderLevel: product.minStock
             }));
           }
-        } else if (product.currentStock < product.minStock && oldStock >= product.minStock) {
-          stockNotifications.push(() => notificationService.notifyLowStock({
-            _id: product._id,
-            name: product.name,
-            strength: '',
-            stockQty: product.currentStock,
-            reorderLevel: product.minStock
-          }));
+          continue;
         }
-        continue;
+
+        const existingProduct = await Product.findById(item.medicineId).select('name currentStock').session(session || null).lean();
+        if (existingProduct) {
+          const err = new Error(`Insufficient stock for ${item.name}. Available: ${existingProduct.currentStock}, Required: ${item.quantity}`);
+          err.status = 400;
+          throw err;
+        }
+
+        const err = new Error(`Item not found in inventory: ${item.name}`);
+        err.status = 400;
+        throw err;
       }
 
-      const existingProduct = await Product.findById(item.medicineId).select('name currentStock').lean();
-      if (existingProduct) {
-        await rollbackStock();
-        return res.status(400).json({
-          message: `Insufficient stock for ${item.name}. Available: ${existingProduct.currentStock}, Required: ${item.quantity}`
-        });
+      const updated = await Order.findOneAndUpdate(
+        { _id: req.params.id, status: 'pending' },
+        {
+          $set: {
+            status: 'completed',
+            completedBy: req.user.fullName,
+            completedAt: new Date(),
+            paymentMethod,
+            amountReceived,
+            change
+          }
+        },
+        { new: true, ...sOpt }
+      );
+
+      if (!updated) {
+        const err = new Error('Order was already completed or cancelled');
+        err.status = 409;
+        throw err;
       }
-
-      await rollbackStock();
-      return res.status(400).json({ message: `Item not found in inventory: ${item.name}` });
-    }
-
-    // Atomically mark order completed only if still pending
-    const completedOrder = await Order.findOneAndUpdate(
-      { _id: req.params.id, status: 'pending' },
-      {
-        $set: {
-          status: 'completed',
-          completedBy: req.user.fullName,
-          completedAt: new Date(),
-          paymentMethod,
-          amountReceived,
-          change
-        }
-      },
-      { new: true }
-    );
-
-    if (!completedOrder) {
-      await rollbackStock();
-      return res.status(409).json({ message: 'Order was already completed or cancelled' });
-    }
+      return updated;
+    });
 
     // Dispatch stock notifications only after order is committed
     for (const sendNotif of stockNotifications) {
@@ -576,12 +623,36 @@ router.post('/:id/complete', authenticate, checkPermission('sales', 'create'), a
       // Don't fail the order completion if notification fails
     }
     
+    if (completedOrder.customerId) {
+      const earnedPoints = Math.floor(Number(completedOrder.total || 0) / 10);
+      await Customer.findByIdAndUpdate(completedOrder.customerId, {
+        $inc: {
+          totalPurchases: Number(completedOrder.total || 0),
+          loyaltyPoints: earnedPoints,
+        },
+        $set: { lastPurchaseDate: new Date() },
+      }).catch((err) => console.error('⚠️ Customer stats update failed:', err.message));
+    }
+
+    await logAudit({
+      req,
+      action: 'update',
+      entity: 'Order',
+      entityId: completedOrder._id,
+      changes: { after: { status: 'completed', total: completedOrder.total, paymentMethod } },
+    });
+
     res.json({
       message: 'Order completed successfully and inventory updated',
       order: completedOrder
     });
   } catch (error) {
-    await rollbackStock().catch(rbErr => console.error('⚠️ Rollback failed:', rbErr));
+    if (decrementedItems.length > 0) {
+      await rollbackStock().catch(rbErr => console.error('⚠️ Rollback failed:', rbErr));
+    }
+    if (error.status) {
+      return res.status(error.status).json({ message: error.message });
+    }
     console.error('❌ Error completing order:', error);
     
     // Send failed transaction notification
@@ -643,64 +714,80 @@ router.post('/:id/cancel', authenticate, requireRole('admin', 'pharmacist', 'cas
 router.post('/:id/return', authenticate, requireRole('admin', 'pharmacist', 'cashier'), async (req, res) => {
   try {
     const reason = String(req.body?.reason || 'Customer return').trim();
-    const returnedOrder = await Order.findOneAndUpdate(
-      { _id: req.params.id, status: 'completed' },
-      {
-        $set: {
-          status: 'returned',
-          returnedBy: req.user.fullName,
-          returnedAt: new Date(),
-          returnReason: reason
-        }
-      },
-      { new: true }
-    );
+    const returnedOrder = await withTransaction(async (session) => {
+      const sOpt = session ? { session } : {};
+      const updated = await Order.findOneAndUpdate(
+        { _id: req.params.id, status: 'completed' },
+        {
+          $set: {
+            status: 'returned',
+            returnedBy: req.user.fullName,
+            returnedAt: new Date(),
+            returnReason: reason
+          }
+        },
+        { new: true, ...sOpt }
+      );
 
-    if (!returnedOrder) {
-      return res.status(400).json({ message: 'Only completed orders can be returned' });
-    }
-
-    for (const item of returnedOrder.items || []) {
-      const qty = Number(item.quantity) || 0;
-      if (!item.medicineId || qty <= 0) continue;
-
-      const medicine = await Medicine.findById(item.medicineId);
-      if (medicine) {
-        const previousStock = medicine.stockQty;
-        const newStock = previousStock + qty;
-        medicine.stockQty = newStock;
-        medicine.status = newStock === 0
-          ? 'out_of_stock'
-          : newStock <= medicine.reorderLevel
-            ? 'low_stock'
-            : 'active';
-        await medicine.save();
-
-        await StockMovement.create({
-          medicineId: medicine._id,
-          type: 'return',
-          quantity: qty,
-          previousStock,
-          newStock,
-          reason: `Order ${returnedOrder.orderNumber} returned: ${reason}`,
-          referenceType: 'return',
-          referenceId: returnedOrder._id,
-          referenceNumber: returnedOrder.orderNumber,
-          performedBy: req.user.id
-        });
-      } else {
-        await Product.findByIdAndUpdate(item.medicineId, {
-          $inc: { currentStock: qty }
-        });
+      if (!updated) {
+        const err = new Error('Only completed orders can be returned');
+        err.status = 400;
+        throw err;
       }
-    }
+
+      for (const item of updated.items || []) {
+        const qty = Number(item.quantity) || 0;
+        if (!item.medicineId || qty <= 0) continue;
+
+        const medicine = await Medicine.findById(item.medicineId).session(session || null);
+        if (medicine) {
+          const previousStock = medicine.stockQty;
+          const newStock = previousStock + qty;
+          medicine.stockQty = newStock;
+          medicine.status = newStock === 0
+            ? 'out_of_stock'
+            : newStock <= medicine.reorderLevel
+              ? 'low_stock'
+              : 'active';
+          await medicine.save(sOpt);
+
+          await StockMovement.create([{
+            medicineId: medicine._id,
+            type: 'return',
+            quantity: qty,
+            previousStock,
+            newStock,
+            reason: `Order ${updated.orderNumber} returned: ${reason}`,
+            referenceType: 'return',
+            referenceId: updated._id,
+            referenceNumber: updated.orderNumber,
+            performedBy: req.user.id
+          }], sOpt);
+        } else {
+          await Product.findByIdAndUpdate(
+            item.medicineId,
+            { $inc: { currentStock: qty } },
+            sOpt
+          );
+        }
+      }
+      return updated;
+    });
+
+    await logAudit({
+      req,
+      action: 'update',
+      entity: 'Order',
+      entityId: returnedOrder._id,
+      changes: { after: { status: 'returned', returnReason: reason, total: returnedOrder.total } },
+    });
 
     res.json({
       message: 'Order returned and inventory restored',
       order: returnedOrder
     });
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    res.status(error.status || 400).json({ message: error.message });
   }
 });
 

@@ -14,6 +14,12 @@ body {
 	color: #111827;
 }
 
+html.dark,
+html.dark body {
+	background-color: #0f172a;
+	color: #e2e8f0;
+}
+
 * {
 	box-sizing: border-box;
 	font-family: 'Inter', 'Roboto', 'Helvetica', 'Arial', sans-serif;
@@ -348,6 +354,121 @@ tr:hover td {
 .rounded-full {
 	border-radius: 999px;
 }
+
+/* ========================================
+   DARK MODE OVERRIDES
+   ======================================== */
+.dark .card,
+.dark .metric-card,
+.dark .stats-card {
+	background: #1e293b;
+	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+	color: #e2e8f0;
+}
+
+.dark .card:hover,
+.dark .metric-card:hover {
+	box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+}
+
+.dark .title {
+	color: #f1f5f9;
+}
+
+.dark .subtitle {
+	color: #94a3b8;
+}
+
+.dark .search {
+	background: #334155;
+	color: #e2e8f0;
+}
+
+.dark .search:focus {
+	background: #475569;
+	box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.2);
+}
+
+.dark .badge,
+.dark .badge-green,
+.dark .badge-success {
+	background: rgba(22, 101, 52, 0.25);
+	color: #86efac;
+}
+
+.dark .badge-blue {
+	background: rgba(30, 64, 175, 0.25);
+	color: #93c5fd;
+}
+
+.dark .badge-amber {
+	background: rgba(146, 64, 14, 0.25);
+	color: #fcd34d;
+}
+
+.dark .badge-red {
+	background: rgba(153, 27, 27, 0.25);
+	color: #fca5a5;
+}
+
+.dark .btn-secondary {
+	background: #334155;
+	color: #e2e8f0;
+}
+
+.dark .btn-secondary:hover {
+	background: #475569;
+	color: #93c5fd;
+	border-color: #0066CC;
+}
+
+.dark table th {
+	background: #1e293b;
+	color: #94a3b8;
+}
+
+.dark table td {
+	border-bottom-color: #334155;
+	color: #cbd5e1;
+}
+
+.dark table tr:hover td {
+	background: #263548;
+}
+
+.dark ::-webkit-scrollbar-track {
+	background: #1e293b;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+	background: #475569;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+	background: #64748b;
+}
+
+/* Common Tailwind utility fallbacks for dark mode.
+   These cover pages that haven't been individually updated with dark: variants. */
+.dark .bg-white:not(.dark\:bg-white) { background-color: #1e293b !important; }
+.dark .bg-slate-50:not(.dark\:bg-slate-50) { background-color: #0f172a !important; }
+.dark .bg-gray-50:not(.dark\:bg-gray-50) { background-color: #0f172a !important; }
+.dark .bg-slate-100:not(.dark\:bg-slate-100) { background-color: #1e293b !important; }
+.dark .text-slate-900:not(.dark\:text-slate-900) { color: #f1f5f9 !important; }
+.dark .text-slate-800:not(.dark\:text-slate-800) { color: #e2e8f0 !important; }
+.dark .text-slate-700:not(.dark\:text-slate-700) { color: #cbd5e1 !important; }
+.dark .text-gray-900:not(.dark\:text-gray-900) { color: #f1f5f9 !important; }
+.dark .text-gray-800:not(.dark\:text-gray-800) { color: #e2e8f0 !important; }
+.dark .text-gray-700:not(.dark\:text-gray-700) { color: #cbd5e1 !important; }
+.dark .border-slate-200:not(.dark\:border-slate-200) { border-color: #334155 !important; }
+.dark .border-slate-100:not(.dark\:border-slate-100) { border-color: #334155 !important; }
+.dark .border-gray-200:not(.dark\:border-gray-200) { border-color: #334155 !important; }
+.dark .border-gray-100:not(.dark\:border-gray-100) { border-color: #334155 !important; }
+.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) { border-color: #334155 !important; }
+.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #334155 !important; }
+.dark .hover\:bg-slate-50:hover { background-color: #334155 !important; }
+.dark .hover\:bg-gray-50:hover { background-color: #334155 !important; }
+.dark .hover\:bg-slate-100:hover { background-color: #334155 !important; }
 
 
 /* ========================================

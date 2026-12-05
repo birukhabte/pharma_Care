@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useState, useEffect, memo } from 'react';
-import { Bell, Search, Menu, X, ChevronDown, LogOut, AlertCircle, AlertTriangle, Info, CheckCircle, XCircle } from 'lucide-react';
+import { Bell, Search, Menu, X, ChevronDown, LogOut, AlertCircle, AlertTriangle, Info, CheckCircle, XCircle, Moon, Sun } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useTranslation } from '@/i18n';
+import { useTheme } from '@/hooks/useTheme';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
 
 interface TopbarProps {
@@ -33,6 +34,7 @@ const Topbar = memo(function Topbar({ onMobileMenuToggle, mobileMenuOpen }: Topb
   const [loading, setLoading] = useState(false);
   const router = useRouter();
   const { t } = useTranslation();
+  const { theme, toggleTheme, mounted: themeMounted } = useTheme();
 
   // Load user data on mount
   useEffect(() => {
@@ -167,20 +169,20 @@ const Topbar = memo(function Topbar({ onMobileMenuToggle, mobileMenuOpen }: Topb
 
   return (
     <header 
-      className="h-16 bg-[#E2EFF5]/95 backdrop-blur-sm border-b border-[#C6D9E3] flex items-center px-3 sm:px-6 lg:px-8 gap-2 sm:gap-4 sticky top-0 z-20"
+      className="h-16 bg-[#E2EFF5]/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-[#C6D9E3] dark:border-slate-700 flex items-center px-3 sm:px-6 lg:px-8 gap-2 sm:gap-4 sticky top-0 z-20"
     >
       {/* Mobile menu toggle */}
       <button
-        className="lg:hidden p-1.5 rounded-lg hover:bg-white/60 transition-colors flex-shrink-0"
+        className="lg:hidden p-1.5 rounded-lg hover:bg-white/60 dark:hover:bg-slate-800 transition-colors flex-shrink-0"
         onClick={onMobileMenuToggle}
         aria-label={t('topbar.toggleMenu')}
       >
-        {mobileMenuOpen ? <X size={20} className="text-[#1B4353]" /> : <Menu size={20} className="text-[#1B4353]" />}
+        {mobileMenuOpen ? <X size={20} className="text-[#1B4353] dark:text-slate-200" /> : <Menu size={20} className="text-[#1B4353] dark:text-slate-200" />}
       </button>
 
       {/* Welcome Title */}
       <div className="min-w-0 flex-1 sm:flex-initial">
-        <h2 className="text-sm sm:text-xl font-semibold text-[#1B4353] truncate">
+        <h2 className="text-sm sm:text-xl font-semibold text-[#1B4353] dark:text-slate-100 truncate">
           Welcome {getUserName()} !
         </h2>
       </div>
@@ -191,11 +193,11 @@ const Topbar = memo(function Topbar({ onMobileMenuToggle, mobileMenuOpen }: Topb
           <input
             type="text"
             placeholder={t('topbar.searchPlaceholder')}
-            className="w-full pl-4 pr-10 py-1.5 text-sm bg-white border border-[#BFD5E0] rounded-full focus:outline-none focus:ring-2 focus:ring-[#1B4353]/20 focus:border-[#1B4353] transition-all text-[#1B4353] placeholder:text-slate-400"
+            className="w-full pl-4 pr-10 py-1.5 text-sm bg-white dark:bg-slate-800 border border-[#BFD5E0] dark:border-slate-600 rounded-full focus:outline-none focus:ring-2 focus:ring-[#1B4353]/20 dark:focus:ring-sky-500/30 focus:border-[#1B4353] dark:focus:border-sky-500 transition-all text-[#1B4353] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
           />
           <Search
             size={15}
-            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#1B4353]/70 pointer-events-none"
+            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#1B4353]/70 dark:text-slate-400 pointer-events-none"
           />
         </div>
       </div>
@@ -203,14 +205,28 @@ const Topbar = memo(function Topbar({ onMobileMenuToggle, mobileMenuOpen }: Topb
       <div className="flex items-center gap-2 sm:ml-2">
         <LanguageSwitcher variant="light" />
 
+        {/* Theme toggle */}
+        <button
+          onClick={toggleTheme}
+          className="p-2 rounded-full bg-white/70 dark:bg-slate-800 hover:bg-white dark:hover:bg-slate-700 border border-[#C6D9E3] dark:border-slate-600 transition-colors"
+          aria-label={themeMounted && theme === 'dark' ? t('topbar.switchToLightMode') : t('topbar.switchToDarkMode')}
+          title={themeMounted && theme === 'dark' ? t('topbar.switchToLightMode') : t('topbar.switchToDarkMode')}
+        >
+          {themeMounted && theme === 'dark' ? (
+            <Sun size={18} className="text-amber-400" />
+          ) : (
+            <Moon size={18} className="text-[#1B4353] dark:text-slate-200" />
+          )}
+        </button>
+
         {/* Notifications */}
         <div className="relative">
           <button
             onClick={() => setNotifOpen(!notifOpen)}
-            className="relative p-2 rounded-full bg-white/70 hover:bg-white border border-[#C6D9E3] transition-colors"
+            className="relative p-2 rounded-full bg-white/70 dark:bg-slate-800 hover:bg-white dark:hover:bg-slate-700 border border-[#C6D9E3] dark:border-slate-600 transition-colors"
             aria-label={t('topbar.notifications')}
           >
-            <Bell size={18} className="text-[#1B4353]" />
+            <Bell size={18} className="text-[#1B4353] dark:text-slate-200" />
             {unreadCount > 0 && (
               <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1">
                 {unreadCount > 99 ? '99+' : unreadCount}
@@ -224,9 +240,9 @@ const Topbar = memo(function Topbar({ onMobileMenuToggle, mobileMenuOpen }: Topb
                 className="fixed inset-0 z-10"
                 onClick={() => setNotifOpen(false)}
               />
-              <div className="fixed sm:absolute right-3 sm:right-0 top-16 sm:top-full mt-1 sm:mt-2 w-[calc(100vw-1.5rem)] sm:w-96 bg-white border border-slate-200 rounded-xl shadow-modal animate-fade-in z-50">
-                <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
-                  <h3 className="text-sm font-semibold text-slate-800">{t('topbar.notifications')}</h3>
+              <div className="fixed sm:absolute right-3 sm:right-0 top-16 sm:top-full mt-1 sm:mt-2 w-[calc(100vw-1.5rem)] sm:w-96 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-modal animate-fade-in z-50">
+                <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-700">
+                  <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">{t('topbar.notifications')}</h3>
                   <div className="flex items-center gap-2">
                     {unreadCount > 0 && (
                       <>
@@ -235,7 +251,7 @@ const Topbar = memo(function Topbar({ onMobileMenuToggle, mobileMenuOpen }: Topb
                         </span>
                         <button
                           onClick={markAllAsRead}
-                          className="text-xs text-teal-600 hover:text-teal-700 font-medium"
+                          className="text-xs text-teal-600 dark:text-teal-400 hover:text-teal-700 dark:hover:text-teal-300 font-medium"
                         >
                           {t('topbar.markAllRead')}
                         </button>
@@ -243,10 +259,10 @@ const Topbar = memo(function Topbar({ onMobileMenuToggle, mobileMenuOpen }: Topb
                     )}
                     <button
                       onClick={fetchNotifications}
-                      className="p-1 hover:bg-slate-100 rounded transition-colors"
+                      className="p-1 hover:bg-slate-100 dark:hover:bg-slate-700 rounded transition-colors"
                       title={t('topbar.refreshNotifications')}
                     >
-                      <svg className="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <svg className="w-4 h-4 text-slate-600 dark:text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                       </svg>
                     </button>
@@ -254,21 +270,21 @@ const Topbar = memo(function Topbar({ onMobileMenuToggle, mobileMenuOpen }: Topb
                 </div>
                 
                 {loading ? (
-                  <div className="px-4 py-8 text-center text-slate-500 text-sm">
+                  <div className="px-4 py-8 text-center text-slate-500 dark:text-slate-400 text-sm">
                     {t('topbar.loadingNotifications')}
                   </div>
                 ) : notifications.length === 0 ? (
-                  <div className="px-4 py-8 text-center text-slate-500 text-sm">
+                  <div className="px-4 py-8 text-center text-slate-500 dark:text-slate-400 text-sm">
                     {t('topbar.noNotifications')}
                   </div>
                 ) : (
-                  <ul className="divide-y divide-slate-50 max-h-96 overflow-y-auto scrollbar-thin">
+                  <ul className="divide-y divide-slate-50 dark:divide-slate-700 max-h-96 overflow-y-auto scrollbar-thin">
                     {notifications.map((n) => (
                       <li
                         key={n._id}
                         onClick={() => handleNotificationClick(n)}
-                        className={`px-4 py-3 hover:bg-slate-50 cursor-pointer transition-colors ${
-                          !n.read ? 'bg-teal-50/40' : ''
+                        className={`px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700/50 cursor-pointer transition-colors ${
+                          !n.read ? 'bg-teal-50/40 dark:bg-teal-900/20' : ''
                         }`}
                       >
                         <div className="flex items-start gap-3">
@@ -277,17 +293,17 @@ const Topbar = memo(function Topbar({ onMobileMenuToggle, mobileMenuOpen }: Topb
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-start justify-between gap-2 mb-1">
-                              <p className="text-xs font-semibold text-slate-800">{n.title}</p>
+                              <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">{n.title}</p>
                               {n.priority === 'urgent' && (
                                 <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${getPriorityColor(n.priority)}`}>
                                   {t('topbar.urgent')}
                                 </span>
                               )}
                             </div>
-                            <p className="text-xs text-slate-600 leading-relaxed mb-1">{n.message}</p>
+                            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed mb-1">{n.message}</p>
                             <div className="flex items-center justify-between">
-                              <p className="text-xs text-slate-400">{getTimeAgo(n.createdAt)}</p>
-                              <span className="text-[10px] text-slate-400 uppercase">{n.category}</span>
+                              <p className="text-xs text-slate-400 dark:text-slate-500">{getTimeAgo(n.createdAt)}</p>
+                              <span className="text-[10px] text-slate-400 dark:text-slate-500 uppercase">{n.category}</span>
                             </div>
                           </div>
                         </div>
@@ -296,13 +312,13 @@ const Topbar = memo(function Topbar({ onMobileMenuToggle, mobileMenuOpen }: Topb
                   </ul>
                 )}
                 
-                <div className="px-4 py-2.5 border-t border-slate-100 text-center">
+                <div className="px-4 py-2.5 border-t border-slate-100 dark:border-slate-700 text-center">
                   <button 
                     onClick={() => {
                       router.push('/notifications');
                       setNotifOpen(false);
                     }}
-                    className="text-xs text-teal-600 font-medium hover:text-teal-700 transition-colors"
+                    className="text-xs text-teal-600 dark:text-teal-400 font-medium hover:text-teal-700 dark:hover:text-teal-300 transition-colors"
                   >
                     {t('topbar.viewAllNotifications')}
                   </button>
@@ -316,14 +332,14 @@ const Topbar = memo(function Topbar({ onMobileMenuToggle, mobileMenuOpen }: Topb
         <div className="relative">
           <button
             onClick={() => setProfileOpen(!profileOpen)}
-            className="flex items-center gap-2 px-2 py-1 rounded-full bg-white/70 hover:bg-white border border-[#C6D9E3] transition-colors"
+            className="flex items-center gap-2 px-2 py-1 rounded-full bg-white/70 dark:bg-slate-800 hover:bg-white dark:hover:bg-slate-700 border border-[#C6D9E3] dark:border-slate-600 transition-colors"
           >
             <div className="w-7 h-7 rounded-full bg-[#1B4353] flex items-center justify-center">
               <span className="text-xs font-semibold text-white">
                 {getUserInitials()}
               </span>
             </div>
-            <ChevronDown size={14} className="text-[#1B4353]" />
+            <ChevronDown size={14} className="text-[#1B4353] dark:text-slate-300" />
           </button>
 
           {/* Profile dropdown */}
@@ -333,22 +349,22 @@ const Topbar = memo(function Topbar({ onMobileMenuToggle, mobileMenuOpen }: Topb
                 className="fixed inset-0 z-10"
                 onClick={() => setProfileOpen(false)}
               />
-              <div className="absolute right-0 top-full mt-2 w-56 bg-white border border-slate-200 rounded-xl shadow-modal z-20 animate-fade-in overflow-hidden">
-                <div className="px-4 py-3 border-b border-slate-100">
-                  <p className="text-sm font-semibold text-slate-800">
+              <div className="absolute right-0 top-full mt-2 w-56 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-modal z-20 animate-fade-in overflow-hidden">
+                <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-700">
+                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
                     {getUserName()}
                   </p>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     {getUserEmail()}
                   </p>
-                  <p className="text-xs text-teal-600 font-medium mt-1 capitalize">
+                  <p className="text-xs text-teal-600 dark:text-teal-400 font-medium mt-1 capitalize">
                     {getUserRole()}
                   </p>
                 </div>
                 <div className="p-2">
                   <button
                     onClick={handleLogout}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-red-600 hover:bg-red-50 transition-colors"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
                   >
                     <LogOut size={15} />
                     <span>{t('topbar.signOut')}</span>

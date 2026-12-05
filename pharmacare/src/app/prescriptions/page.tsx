@@ -5,6 +5,7 @@ import AppLayout from '@/components/AppLayout';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { useTranslation } from '@/i18n';
+import jsPDF from 'jspdf';
 import { 
   FileText, 
   Plus, 
@@ -137,9 +138,30 @@ export default function PrescriptionPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [selectedPrescription, setSelectedPrescription] = useState<Prescription | null>(null);
+  const [dispensing, setDispensing] = useState(false);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [savingRx, setSavingRx] = useState(false);
+  const [availableMeds, setAvailableMeds] = useState<Array<{ _id: string; name: string; stockQty: number }>>([]);
+  const [rxForm, setRxForm] = useState({
+    patientName: '',
+    patientAge: '',
+    patientGender: 'male' as 'male' | 'female' | 'other',
+    patientPhone: '',
+    doctorName: '',
+    doctorLicense: '',
+    diagnosis: '',
+    medicineId: '',
+    dosage: '1 tablet',
+    frequency: 'Twice daily',
+    duration: '5 days',
+    quantity: '10',
+  });
 
   useEffect(() => {
     loadPrescriptions();
+    api.getMedicines()
+      .then((res) => setAvailableMeds(res?.medicines || (Array.isArray(res) ? res : [])))
+      .catch(() => setAvailableMeds([]));
   }, []);
 
   const loadPrescriptions = async () => {
@@ -164,7 +186,7 @@ export default function PrescriptionPage() {
           duration: m.duration,
           quantity: m.quantity,
         })),
-        status: p.status === 'filled' ? 'dispensed' : p.status,
+        status: p.status === 'filled' ? 'dispensed' : p.status === 'partially_filled' ? 'partial' : p.status,
         notes: p.diagnosis,
         dispensedBy: p.filledBy?.fullName,
         dispensedAt: p.filledDate ? new Date(p.filledDate).toLocaleString() : undefined,
@@ -175,6 +197,97 @@ export default function PrescriptionPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleCreatePrescription = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const med = availableMeds.find((m) => m._id === rxForm.medicineId);
+    if (!med) {
+      toast.error('Please select a medicine');
+      return;
+    }
+    setSavingRx(true);
+    try {
+      await api.createPrescription({
+        patientName: rxForm.patientName.trim(),
+        patientAge: rxForm.patientAge ? Number(rxForm.patientAge) : undefined,
+        patientGender: rxForm.patientGender,
+        patientPhone: rxForm.patientPhone.trim() || undefined,
+        doctorName: rxForm.doctorName.trim(),
+        doctorLicense: rxForm.doctorLicense.trim() || undefined,
+        diagnosis: rxForm.diagnosis.trim() || undefined,
+        medicines: [
+          {
+            medicineId: med._id,
+            medicineName: med.name,
+            dosage: rxForm.dosage.trim(),
+            frequency: rxForm.frequency.trim(),
+            duration: rxForm.duration.trim(),
+            quantity: Number(rxForm.quantity) || 1,
+          },
+        ],
+      });
+      toast.success('Prescription created');
+      setShowCreateModal(false);
+      setRxForm({
+        patientName: '',
+        patientAge: '',
+        patientGender: 'male',
+        patientPhone: '',
+        doctorName: '',
+        doctorLicense: '',
+        diagnosis: '',
+        medicineId: '',
+        dosage: '1 tablet',
+        frequency: 'Twice daily',
+        duration: '5 days',
+        quantity: '10',
+      });
+      await loadPrescriptions();
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to create prescription');
+    } finally {
+      setSavingRx(false);
+    }
+  };
+
+  const handleFillPrescription = async (targetStatus: 'filled' | 'partially_filled') => {
+    if (!selectedPrescription) return;
+    setDispensing(true);
+    try {
+      await api.fillPrescription(selectedPrescription.id, { status: targetStatus });
+      toast.success(targetStatus === 'filled' ? 'Prescription dispensed & stock updated' : 'Marked as partially dispensed');
+      setSelectedPrescription(null);
+      await loadPrescriptions();
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update prescription');
+    } finally {
+      setDispensing(false);
+    }
+  };
+
+  const handleDownloadPrescription = (rx: Prescription) => {
+    const doc = new jsPDF();
+    doc.setFontSize(16);
+    doc.text(`Prescription ${rx.prescriptionNo}`, 14, 18);
+    doc.setFontSize(10);
+    doc.text(`Patient: ${rx.patientName} (${rx.patientGender || '-'}, Age: ${rx.patientAge ?? '-'})`, 14, 28);
+    doc.text(`Doctor: ${rx.doctorName} (${rx.doctorLicense || 'N/A'})`, 14, 35);
+    doc.text(`Date: ${rx.date} | Status: ${rx.status}`, 14, 42);
+    let y = 54;
+    doc.setFontSize(11);
+    doc.text('Prescribed Medicines:', 14, y);
+    y += 8;
+    doc.setFontSize(10);
+    rx.medicines.forEach((m, i) => {
+      doc.text(`${i + 1}. ${m.name} - ${m.dosage} | ${m.frequency} | ${m.duration} (Qty: ${m.quantity})`, 14, y);
+      y += 7;
+    });
+    if (rx.notes) {
+      y += 4;
+      doc.text(`Notes: ${rx.notes}`, 14, y);
+    }
+    doc.save(`${rx.prescriptionNo}.pdf`);
   };
 
   const filteredPrescriptions = prescriptions.filter(rx => {
@@ -235,7 +348,11 @@ export default function PrescriptionPage() {
               })}
             </p>
           </div>
-          <button className="btn-primary flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowCreateModal(true)}
+            className="btn-primary flex items-center gap-2"
+          >
             <Plus size={16} />
             {t('prescriptions.newPrescription')}
           </button>
@@ -387,10 +504,20 @@ export default function PrescriptionPage() {
                   <p className="text-sm text-slate-500">{selectedPrescription.prescriptionNo}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <button className="p-2 rounded-lg hover:bg-slate-100 transition-colors" title={t('prescriptions.modal.print')}>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="p-2 rounded-lg hover:bg-slate-100 transition-colors"
+                    title={t('prescriptions.modal.print')}
+                  >
                     <Printer size={18} className="text-slate-600" />
                   </button>
-                  <button className="p-2 rounded-lg hover:bg-slate-100 transition-colors" title={t('prescriptions.modal.download')}>
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadPrescription(selectedPrescription)}
+                    className="p-2 rounded-lg hover:bg-slate-100 transition-colors"
+                    title={t('prescriptions.modal.download')}
+                  >
                     <Download size={18} className="text-slate-600" />
                   </button>
                   <button
@@ -513,17 +640,106 @@ export default function PrescriptionPage() {
                 )}
 
                 {/* Actions */}
-                {selectedPrescription.status === 'pending' && (
+                {(selectedPrescription.status === 'pending' || selectedPrescription.status === 'partial') && (
                   <div className="flex gap-3 pt-4 border-t border-slate-200">
-                    <button className="btn-primary flex-1">
-                      {t('prescriptions.modal.dispenseButton')}
+                    <button
+                      type="button"
+                      disabled={dispensing}
+                      onClick={() => handleFillPrescription('filled')}
+                      className="btn-primary flex-1 disabled:opacity-50"
+                    >
+                      {dispensing ? 'Processing...' : t('prescriptions.modal.dispenseButton')}
                     </button>
-                    <button className="btn-secondary">
-                      {t('prescriptions.modal.markPartialButton')}
-                    </button>
+                    {selectedPrescription.status === 'pending' && (
+                      <button
+                        type="button"
+                        disabled={dispensing}
+                        onClick={() => handleFillPrescription('partially_filled')}
+                        className="btn-secondary disabled:opacity-50"
+                      >
+                        {t('prescriptions.modal.markPartialButton')}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* New Prescription Modal */}
+        {showCreateModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+            <div className="bg-white rounded-2xl shadow-modal w-full max-w-lg max-h-[90vh] overflow-y-auto">
+              <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                <h2 className="text-lg font-bold text-slate-800">{t('prescriptions.newPrescription')}</h2>
+                <button type="button" onClick={() => setShowCreateModal(false)} className="p-1.5 rounded-lg hover:bg-slate-100">
+                  <XCircle size={18} className="text-slate-500" />
+                </button>
+              </div>
+              <form onSubmit={handleCreatePrescription} className="p-6 space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="col-span-2">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Patient Name *</label>
+                    <input type="text" required value={rxForm.patientName} onChange={(e) => setRxForm({ ...rxForm, patientName: e.target.value })} className="form-input w-full text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Age</label>
+                    <input type="number" min="0" value={rxForm.patientAge} onChange={(e) => setRxForm({ ...rxForm, patientAge: e.target.value })} className="form-input w-full text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Gender</label>
+                    <select value={rxForm.patientGender} onChange={(e) => setRxForm({ ...rxForm, patientGender: e.target.value as any })} className="form-input w-full text-sm">
+                      <option value="male">Male</option>
+                      <option value="female">Female</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Doctor Name *</label>
+                    <input type="text" required value={rxForm.doctorName} onChange={(e) => setRxForm({ ...rxForm, doctorName: e.target.value })} className="form-input w-full text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Doctor License</label>
+                    <input type="text" value={rxForm.doctorLicense} onChange={(e) => setRxForm({ ...rxForm, doctorLicense: e.target.value })} className="form-input w-full text-sm" />
+                  </div>
+                  <div className="col-span-2">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Medicine *</label>
+                    <select required value={rxForm.medicineId} onChange={(e) => setRxForm({ ...rxForm, medicineId: e.target.value })} className="form-input w-full text-sm">
+                      <option value="">Select medicine</option>
+                      {availableMeds.map((m) => (
+                        <option key={m._id} value={m._id}>{m.name} (Stock: {m.stockQty})</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Dosage</label>
+                    <input type="text" required value={rxForm.dosage} onChange={(e) => setRxForm({ ...rxForm, dosage: e.target.value })} className="form-input w-full text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Frequency</label>
+                    <input type="text" required value={rxForm.frequency} onChange={(e) => setRxForm({ ...rxForm, frequency: e.target.value })} className="form-input w-full text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Duration</label>
+                    <input type="text" required value={rxForm.duration} onChange={(e) => setRxForm({ ...rxForm, duration: e.target.value })} className="form-input w-full text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Quantity *</label>
+                    <input type="number" required min="1" value={rxForm.quantity} onChange={(e) => setRxForm({ ...rxForm, quantity: e.target.value })} className="form-input w-full text-sm" />
+                  </div>
+                  <div className="col-span-2">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Diagnosis / Notes</label>
+                    <input type="text" value={rxForm.diagnosis} onChange={(e) => setRxForm({ ...rxForm, diagnosis: e.target.value })} className="form-input w-full text-sm" />
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                  <button type="button" onClick={() => setShowCreateModal(false)} className="btn-secondary">Cancel</button>
+                  <button type="submit" disabled={savingRx} className="btn-primary disabled:opacity-50">
+                    {savingRx ? 'Saving...' : 'Create Prescription'}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}

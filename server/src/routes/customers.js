@@ -92,9 +92,13 @@ router.delete('/:id', authenticate, checkPermission('customers', 'delete'), asyn
 });
 
 // Update loyalty points
-router.patch('/:id/loyalty', authenticate, async (req, res) => {
+router.patch('/:id/loyalty', authenticate, checkPermission('customers', 'update'), async (req, res) => {
   try {
     const { points, operation } = req.body;
+    const numericPoints = Number(points);
+    if (!Number.isFinite(numericPoints) || numericPoints <= 0 || !['add', 'redeem'].includes(operation)) {
+      return res.status(400).json({ message: 'Valid positive points and operation (add|redeem) are required' });
+    }
     const customer = await Customer.findById(req.params.id);
     
     if (!customer) {
@@ -102,12 +106,12 @@ router.patch('/:id/loyalty', authenticate, async (req, res) => {
     }
 
     if (operation === 'add') {
-      customer.loyaltyPoints += points;
+      customer.loyaltyPoints += numericPoints;
     } else if (operation === 'redeem') {
-      if (customer.loyaltyPoints < points) {
+      if (customer.loyaltyPoints < numericPoints) {
         return res.status(400).json({ message: 'Insufficient loyalty points' });
       }
-      customer.loyaltyPoints -= points;
+      customer.loyaltyPoints -= numericPoints;
     }
 
     await customer.save();

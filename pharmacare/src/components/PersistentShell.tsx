@@ -92,7 +92,7 @@ export default function PersistentShell({ children }: { children: React.ReactNod
   }
 
   return (
-    <div className="min-h-screen bg-[#E2EFF5] flex overflow-x-clip">
+    <div className="min-h-screen bg-[#E2EFF5] dark:bg-slate-900 flex overflow-x-clip">
       {/* Mobile overlay */}
       {mobileOpen && (
         <div
@@ -123,7 +123,7 @@ export default function PersistentShell({ children }: { children: React.ReactNod
           onMobileMenuToggle={handleToggleMobile}
           mobileMenuOpen={mobileOpen}
         />
-        <main className="flex-1 overflow-auto bg-[#E2EFF5]">
+        <main className="flex-1 overflow-auto bg-[#E2EFF5] dark:bg-slate-900">
           <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
             {!mounted || !isAllowed ? null : children}
           </div>

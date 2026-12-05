@@ -242,14 +242,31 @@ export default function SettingsPage() {
           ...prev,
           currency: s.currency || prev.currency,
           taxRate: Number(s.taxRate ?? prev.taxRate),
+          invoicePrefix: s.receiptPrefix || prev.invoicePrefix,
+          fiscalYearStart: s.fiscalYearStart || prev.fiscalYearStart,
         }));
         setPharmacySettings((prev) => ({
           ...prev,
           name: s.pharmacyName || prev.name,
+          licenseNumber: s.pharmacyLicense || prev.licenseNumber,
           taxId: s.taxId || prev.taxId,
+          address: s.address || prev.address,
           phone: s.phone || prev.phone,
           email: s.email || prev.email,
           website: s.website || prev.website,
+        }));
+        setNotificationSettings((prev) => ({
+          ...prev,
+          lowStockAlerts: s.lowStockAlerts !== undefined ? Boolean(s.lowStockAlerts) : prev.lowStockAlerts,
+          lowStockThreshold: Number(s.lowStockThreshold ?? prev.lowStockThreshold),
+          expiryAlerts: s.expiryAlerts !== undefined ? Boolean(s.expiryAlerts) : prev.expiryAlerts,
+          expiryDaysThreshold: Number(s.expiryAlertDays ?? prev.expiryDaysThreshold),
+          emailNotifications: s.emailNotifications !== undefined ? Boolean(s.emailNotifications) : prev.emailNotifications,
+          smsNotifications: s.smsNotifications !== undefined ? Boolean(s.smsNotifications) : prev.smsNotifications,
+        }));
+        setSecuritySettings((prev) => ({
+          ...prev,
+          sessionTimeout: Number(s.sessionTimeout ?? prev.sessionTimeout),
         }));
       })
       .catch(() => {});
@@ -266,11 +283,22 @@ export default function SettingsPage() {
       const primaryTax = taxSettings.taxes.find((t) => t.isActive) || taxSettings.taxes[0];
       const saved = await api.updateSettings({
         pharmacyName: pharmacySettings.name,
+        pharmacyLicense: pharmacySettings.licenseNumber,
         taxId: taxSettings.taxId || pharmacySettings.taxId,
+        address: pharmacySettings.address,
         phone: pharmacySettings.phone,
         email: pharmacySettings.email,
         website: pharmacySettings.website,
         currency: businessSettings.currency,
+        fiscalYearStart: businessSettings.fiscalYearStart,
+        receiptPrefix: businessSettings.invoicePrefix,
+        lowStockAlerts: notificationSettings.lowStockAlerts,
+        lowStockThreshold: Number(notificationSettings.lowStockThreshold) || 10,
+        expiryAlerts: notificationSettings.expiryAlerts,
+        expiryAlertDays: Number(notificationSettings.expiryDaysThreshold) || 30,
+        emailNotifications: notificationSettings.emailNotifications,
+        smsNotifications: notificationSettings.smsNotifications,
+        sessionTimeout: Number(securitySettings.sessionTimeout) || 30,
         taxEnabled: taxSettings.taxEnabled,
         taxName: primaryTax?.name || taxSettings.taxName.trim() || 'VAT',
         taxRate: Number(primaryTax?.rate ?? taxSettings.taxRate) || 0,
@@ -1052,6 +1080,7 @@ export default function SettingsPage() {
                       }}
                       className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                     >
+                      <option value="ETB">ETB (Birr)</option>
                       <option value="INR">INR (₹)</option>
                       <option value="USD">USD ($)</option>
                       <option value="EUR">EUR (€)</option>
@@ -1370,14 +1399,50 @@ export default function SettingsPage() {
                     </span>
                   </div>
                   <div className="flex gap-2">
-                    <button className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-medium rounded-lg transition-colors">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const snapshot = await api.exportDatabaseBackup();
+                          const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = `pharmacare-db-backup-${new Date().toISOString().split('T')[0]}.json`;
+                          a.click();
+                          URL.revokeObjectURL(url);
+                          showNotification('success', 'Database backup downloaded');
+                        } catch (err: any) {
+                          showNotification('error', err?.message || 'Backup export failed');
+                        }
+                      }}
+                      className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-medium rounded-lg transition-colors"
+                    >
                       <Database size={14} />
                       {t('settings.backup.backupNow')}
                     </button>
-                    <button className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-medium rounded-lg transition-colors">
+                    <label className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-medium rounded-lg transition-colors cursor-pointer">
                       <RefreshCw size={14} />
                       {t('settings.backup.restore')}
-                    </button>
+                      <input
+                        type="file"
+                        accept=".json"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          try {
+                            const text = await file.text();
+                            const parsed = JSON.parse(text);
+                            const res = await api.restoreDatabaseBackup(parsed.collections || {});
+                            showNotification('success', `Restored missing records (${Object.values(res.insertedCounts || {}).reduce((a: number, b: any) => a + Number(b || 0), 0)} inserted)`);
+                          } catch (err: any) {
+                            showNotification('error', err?.message || 'Backup restore failed');
+                          }
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
                   </div>
                 </div>
               </div>

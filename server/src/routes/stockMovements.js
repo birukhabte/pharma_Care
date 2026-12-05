@@ -4,6 +4,8 @@ const StockMovement = require('../models/StockMovement');
 const Medicine = require('../models/Medicine');
 const authenticate = require('../middleware/auth');
 const { checkPermission } = require('../middleware/rbac');
+const withTransaction = require('../utils/withTransaction');
+const { logAudit } = require('../utils/auditLogger');
 
 // Get all stock movements
 router.get('/', authenticate, checkPermission('inventory', 'read'), async (req, res) => {
@@ -60,57 +62,70 @@ router.get('/:id', authenticate, checkPermission('inventory', 'read'), async (re
 // Create stock movement (adjustment)
 router.post('/', authenticate, checkPermission('inventory', 'update'), async (req, res) => {
   try {
-    const { medicineId, quantity, type, reason } = req.body;
+    const { medicineId, quantity, type, reason, direction } = req.body;
     const qty = Number(quantity);
     if (!medicineId || !Number.isFinite(qty) || qty <= 0 || !reason) {
       return res.status(400).json({ message: 'medicineId, positive quantity, and reason are required' });
     }
     
-    // Get current stock
-    const medicine = await Medicine.findById(medicineId);
-    if (!medicine) {
-      return res.status(404).json({ message: 'Medicine not found' });
-    }
+    const movement = await withTransaction(async (session) => {
+      const sOpt = session ? { session } : {};
+      const med = await Medicine.findById(medicineId).session(session || null);
+      if (!med) {
+        const err = new Error('Medicine not found');
+        err.status = 404;
+        throw err;
+      }
 
-    const previousStock = medicine.stockQty;
-    let newStock = previousStock;
+      const prevStock = med.stockQty;
+      let nextStock = prevStock;
+      if (type === 'in' || type === 'return' || (type === 'adjustment' && direction === 'add')) {
+        nextStock = prevStock + qty;
+      } else if (type === 'out' || type === 'adjustment' || type === 'expired' || type === 'damaged') {
+        nextStock = prevStock - qty;
+      } else {
+        const err = new Error('Invalid stock movement type');
+        err.status = 400;
+        throw err;
+      }
 
-    // Calculate new stock based on type
-    if (type === 'in' || type === 'return') {
-      newStock = previousStock + qty;
-    } else if (type === 'out' || type === 'adjustment' || type === 'expired' || type === 'damaged') {
-      newStock = previousStock - qty;
-    } else {
-      return res.status(400).json({ message: 'Invalid stock movement type' });
-    }
+      if (nextStock < 0) {
+        const err = new Error(`Insufficient stock. Available: ${prevStock}`);
+        err.status = 400;
+        throw err;
+      }
 
-    if (newStock < 0) {
-      return res.status(400).json({ message: `Insufficient stock. Available: ${previousStock}` });
-    }
+      const mov = new StockMovement({
+        ...req.body,
+        quantity: qty,
+        previousStock: prevStock,
+        newStock: nextStock,
+        performedBy: req.user.id
+      });
+      await mov.save(sOpt);
 
-    // Create movement record
-    const movement = new StockMovement({
-      ...req.body,
-      quantity: qty,
-      previousStock,
-      newStock,
-      performedBy: req.user.id
+      med.stockQty = nextStock;
+      med.status = nextStock === 0
+        ? 'out_of_stock'
+        : nextStock <= med.reorderLevel
+          ? 'low_stock'
+          : 'active';
+      await med.save(sOpt);
+
+      return mov;
     });
 
-    await movement.save();
-
-    // Update medicine stock
-    medicine.stockQty = newStock;
-    medicine.status = newStock === 0
-      ? 'out_of_stock'
-      : newStock <= medicine.reorderLevel
-        ? 'low_stock'
-        : 'active';
-    await medicine.save();
+    await logAudit({
+      req,
+      action: 'update',
+      entity: 'StockMovement',
+      entityId: movement._id,
+      changes: { before: { stockQty: movement.previousStock }, after: { stockQty: movement.newStock, type: movement.type, reason: movement.reason } },
+    });
 
     res.status(201).json(movement);
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    res.status(error.status || 400).json({ message: error.message });
   }
 });
 

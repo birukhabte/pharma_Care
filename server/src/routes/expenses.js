@@ -2,7 +2,8 @@ const express = require('express');
 const router = express.Router();
 const Expense = require('../models/Expense');
 const authenticate = require('../middleware/auth');
-const { checkPermission } = require('../middleware/rbac');
+const { checkPermission, requireRole } = require('../middleware/rbac');
+const { logAudit } = require('../utils/auditLogger');
 
 // Get expenses with optional date/category filtering
 router.get('/', authenticate, checkPermission('reports', 'read'), async (req, res) => {
@@ -24,8 +25,8 @@ router.get('/', authenticate, checkPermission('reports', 'read'), async (req, re
   }
 });
 
-// Create expense
-router.post('/', authenticate, checkPermission('reports', 'export'), async (req, res) => {
+// Create expense (admin only)
+router.post('/', authenticate, requireRole('admin'), async (req, res) => {
   try {
     const { title, category, amount, date, paymentMethod, reference, notes } = req.body;
     if (!title || !String(title).trim()) {
@@ -47,19 +48,21 @@ router.post('/', authenticate, checkPermission('reports', 'export'), async (req,
       createdBy: req.user?.fullName || req.user?.email || 'System'
     });
     const saved = await expense.save();
+    await logAudit({ req, action: 'create', entity: 'Expense', entityId: saved._id, changes: { after: { title: saved.title, amount: saved.amount } } });
     res.status(201).json(saved);
   } catch (error) {
     res.status(400).json({ message: error.message });
   }
 });
 
-// Delete expense
-router.delete('/:id', authenticate, checkPermission('reports', 'export'), async (req, res) => {
+// Delete expense (admin only)
+router.delete('/:id', authenticate, requireRole('admin'), async (req, res) => {
   try {
     const deleted = await Expense.findByIdAndDelete(req.params.id);
     if (!deleted) {
       return res.status(404).json({ message: 'Expense not found' });
     }
+    await logAudit({ req, action: 'delete', entity: 'Expense', entityId: deleted._id, changes: { before: { title: deleted.title, amount: deleted.amount } } });
     res.json({ message: 'Expense deleted' });
   } catch (error) {
     res.status(500).json({ message: error.message });

@@ -41,6 +41,8 @@ export const common = {
     daysAgo: 'ከ{count} ቀን በፊት',
     expandSidebar: 'የጎን ምናሌውን ዘርጋ',
     collapseSidebar: 'የጎን ምናሌውን ሰብስብ',
+    switchToLightMode: 'ወደ ብርሃን ሁነታ ቀይር',
+    switchToDarkMode: 'ወደ ጨለማ ሁነታ ቀይር',
   },
   roles: {
     admin: 'አስተዳዳሪ',

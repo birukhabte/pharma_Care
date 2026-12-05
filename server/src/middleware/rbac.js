@@ -47,6 +47,18 @@ const PERMISSIONS = {
     dashboard: ['read'],
     customers: ['read'],
     inventory: ['read']
+  },
+
+  // Accountant - Financial reporting and auditing
+  accountant: {
+    reports: ['read', 'export'],
+    sales: ['read'],
+    suppliers: ['read'],
+    purchase_orders: ['read'],
+    dashboard: ['read'],
+    customers: ['read'],
+    inventory: ['read'],
+    audit_logs: ['read']
   }
 };
 

@@ -361,6 +361,13 @@ class ApiClient {
     });
   }
 
+  async fillPrescription(id: string, data?: { status?: 'filled' | 'partially_filled'; saleId?: string; deductStock?: boolean }) {
+    return this.request(`/prescriptions/${id}/fill`, {
+      method: 'PATCH',
+      body: JSON.stringify(data || {}),
+    });
+  }
+
   // Products (Non-medicine inventory)
   async getProducts() {
     return this.request('/products');
@@ -699,6 +706,62 @@ class ApiClient {
   async deleteExpense(id: string) {
     return this.request(`/expenses/${id}`, {
       method: 'DELETE',
+    });
+  }
+
+  // Batches & FEFO
+  async getBatches(params?: { medicineId?: string; status?: string }) {
+    const query = new URLSearchParams();
+    if (params?.medicineId) query.append('medicineId', params.medicineId);
+    if (params?.status) query.append('status', params.status);
+    const qs = query.toString();
+    return this.request(`/batches${qs ? `?${qs}` : ''}`);
+  }
+
+  async createBatch(data: Record<string, unknown>) {
+    return this.request('/batches', { method: 'POST', body: JSON.stringify(data) });
+  }
+
+  async recallBatch(id: string) {
+    return this.request(`/batches/${id}/recall`, { method: 'PATCH' });
+  }
+
+  // Supplier PO Payments
+  async recordPurchaseOrderPayment(id: string, amount: number) {
+    return this.request(`/purchase-orders/${id}/payment`, {
+      method: 'PATCH',
+      body: JSON.stringify({ amount }),
+    });
+  }
+
+  // Cashier Shifts
+  async getCurrentShift() {
+    return this.request('/shifts/current');
+  }
+
+  async openShift(openingBalance: number, notes?: string) {
+    return this.request('/shifts/open', {
+      method: 'POST',
+      body: JSON.stringify({ openingBalance, notes }),
+    });
+  }
+
+  async closeShift(closingBalance: number, notes?: string) {
+    return this.request('/shifts/close', {
+      method: 'POST',
+      body: JSON.stringify({ closingBalance, notes }),
+    });
+  }
+
+  // Database Backup & Restore
+  async exportDatabaseBackup() {
+    return this.request('/backup/export');
+  }
+
+  async restoreDatabaseBackup(collections: Record<string, unknown[]>) {
+    return this.request('/backup/restore', {
+      method: 'POST',
+      body: JSON.stringify({ collections }),
     });
   }
 }

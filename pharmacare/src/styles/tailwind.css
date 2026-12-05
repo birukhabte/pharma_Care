@@ -1,12 +1,22 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @layer base {
 	html,
 	body {
 		padding: 0;
 		margin: 0;
 		overflow-x: clip;
-		font-family: 'DM Sans', 'Noto Sans Ethiopic', system-ui, -apple-system, sans-serif;
+		font-family: 'Inter', 'Noto Sans Ethiopic', system-ui, -apple-system, sans-serif;
+	}
+
+	html {
+		color-scheme: light;
+	}
+
+	html.dark {
+		color-scheme: dark;
 	}
 
 	* {
@@ -36,6 +46,10 @@
 		margin-bottom: 0.375rem;
 	}
 
+	.dark .form-label {
+		color: rgb(203 213 225);
+	}
+
 	.form-input {
 		width: 100%;
 		border-radius: 0.5rem;
@@ -48,8 +62,18 @@
 		transition: border-color 150ms ease, box-shadow 150ms ease;
 	}
 
+	.dark .form-input {
+		border-color: rgb(51 65 85);
+		background: rgb(30 41 59);
+		color: rgb(226 232 240);
+	}
+
 	.form-input::placeholder {
 		color: rgb(148 163 184);
+	}
+
+	.dark .form-input::placeholder {
+		color: rgb(100 116 139);
 	}
 
 	.form-input:focus {
@@ -78,6 +102,12 @@
 			0 10px 20px -15px rgba(15, 23, 42, 0.2);
 	}
 
+	.dark .shadow-modal {
+		box-shadow:
+			0 20px 45px -20px rgba(0, 0, 0, 0.6),
+			0 10px 20px -15px rgba(0, 0, 0, 0.45);
+	}
+
 	.sidebar-nav-item {
 		display: flex;
 		align-items: center;
@@ -103,9 +133,18 @@
 		color: rgb(100 116 139);
 	}
 
+	.dark .sidebar-nav-item-inactive {
+		color: rgb(148 163 184);
+	}
+
 	.sidebar-nav-item-inactive:hover {
 		background-color: rgb(248 250 252);
 		color: rgb(51 65 85);
+	}
+
+	.dark .sidebar-nav-item-inactive:hover {
+		background-color: rgb(51 65 85);
+		color: rgb(226 232 240);
 	}
 }
 
@@ -123,6 +162,10 @@
 		scrollbar-color: rgb(203 213 225) transparent;
 	}
 
+	.dark .scrollbar-thin {
+		scrollbar-color: rgb(71 85 105) transparent;
+	}
+
 	.scrollbar-thin::-webkit-scrollbar {
 		width: 6px;
 	}
@@ -136,8 +179,16 @@
 		border-radius: 3px;
 	}
 
+	.dark .scrollbar-thin::-webkit-scrollbar-thumb {
+		background-color: rgb(71 85 105);
+	}
+
 	.scrollbar-thin::-webkit-scrollbar-thumb:hover {
 		background-color: rgb(148 163 184);
+	}
+
+	.dark .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+		background-color: rgb(100 116 139);
 	}
 }
 

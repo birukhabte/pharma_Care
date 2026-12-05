@@ -41,6 +41,8 @@ export const common = {
     daysAgo: '{count}d ago',
     expandSidebar: 'Expand sidebar',
     collapseSidebar: 'Collapse sidebar',
+    switchToLightMode: 'Switch to light mode',
+    switchToDarkMode: 'Switch to dark mode',
   },
   roles: {
     admin: 'Administrator',

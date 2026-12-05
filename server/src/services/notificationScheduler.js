@@ -1,6 +1,7 @@
 const cron = require('node-cron');
 const Medicine = require('../models/Medicine');
-const Sale = require('../models/Sale');
+const Order = require('../models/Order');
+const Notification = require('../models/Notification');
 const notificationService = require('./notificationService');
 
 class NotificationScheduler {
@@ -52,12 +53,21 @@ class NotificationScheduler {
         stockQty: { $gt: 0 }
       });
 
+      const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+
       for (const medicine of expiringMedicines) {
         const daysUntilExpiry = Math.ceil((medicine.expiryDate - now) / (1000 * 60 * 60 * 24));
 
-        // Notify for medicines expiring within 30 days
+        // Notify for medicines expiring within 30 days (deduplicated per 24h)
         if (daysUntilExpiry <= 30) {
-          await notificationService.notifyNearExpiry(medicine, daysUntilExpiry);
+          const alreadyNotified = await Notification.exists({
+            category: 'expiry',
+            'metadata.medicineId': medicine._id,
+            createdAt: { $gte: oneDayAgo }
+          });
+          if (!alreadyNotified) {
+            await notificationService.notifyNearExpiry(medicine, daysUntilExpiry);
+          }
         }
       }
 
@@ -68,7 +78,15 @@ class NotificationScheduler {
       });
 
       for (const medicine of expiredMedicines) {
-        await notificationService.notifyExpired(medicine);
+        const alreadyNotified = await Notification.exists({
+          category: 'expiry',
+          type: 'urgent',
+          'metadata.medicineId': medicine._id,
+          createdAt: { $gte: oneDayAgo }
+        });
+        if (!alreadyNotified) {
+          await notificationService.notifyExpired(medicine);
+        }
       }
 
       console.log('✓ Expiring medicines checked');
@@ -85,15 +103,26 @@ class NotificationScheduler {
       const tomorrow = new Date(today);
       tomorrow.setDate(tomorrow.getDate() + 1);
 
-      const sales = await Sale.find({
-        createdAt: { $gte: today, $lt: tomorrow }
+      const alreadyGenerated = await Notification.exists({
+        category: 'sales',
+        'metadata.date': today.toISOString().split('T')[0],
+        createdAt: { $gte: today }
       });
+      if (alreadyGenerated) return;
+
+      const orders = await Order.find({
+        status: 'completed',
+        completedAt: { $gte: today, $lt: tomorrow }
+      }).lean();
 
       const summary = {
         date: today.toISOString().split('T')[0],
-        totalSales: sales.length,
-        totalRevenue: sales.reduce((sum, sale) => sum + (sale.totalAmount || 0), 0),
-        totalItems: sales.reduce((sum, sale) => sum + (sale.items?.length || 0), 0)
+        totalSales: orders.length,
+        totalRevenue: orders.reduce((sum, order) => sum + (order.total || 0), 0),
+        totalItems: orders.reduce(
+          (sum, order) => sum + (order.items || []).reduce((s, it) => s + (it.quantity || 0), 0),
+          0
+        )
       };
 
       await notificationService.notifyDailySalesSummary(summary);
@@ -108,18 +137,27 @@ class NotificationScheduler {
     try {
       const sixtyDaysAgo = new Date();
       sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60);
+      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 
       const medicines = await Medicine.find({ stockQty: { $gt: 0 } });
 
       for (const medicine of medicines) {
-        // Check if medicine has been sold in the last 60 days
-        const recentSales = await Sale.countDocuments({
-          'items.medicineId': medicine._id,
-          createdAt: { $gte: sixtyDaysAgo }
+        // Check if medicine has been sold in completed orders in the last 60 days
+        const recentSales = await Order.countDocuments({
+          status: 'completed',
+          'items.medicineId': String(medicine._id),
+          completedAt: { $gte: sixtyDaysAgo }
         });
 
         if (recentSales === 0) {
-          await notificationService.notifySlowMovingMedicine(medicine, 60);
+          const alreadyNotified = await Notification.exists({
+            category: 'inventory',
+            'metadata.medicineId': medicine._id,
+            createdAt: { $gte: sevenDaysAgo }
+          });
+          if (!alreadyNotified) {
+            await notificationService.notifySlowMovingMedicine(medicine, 60);
+          }
         }
       }
 

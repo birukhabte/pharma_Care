@@ -4,7 +4,12 @@ const stockMovementSchema = new mongoose.Schema({
   medicineId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Medicine',
-    required: true
+    required: false
+  },
+  productId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Product',
+    required: false
   },
   batchId: {
     type: mongoose.Schema.Types.ObjectId,

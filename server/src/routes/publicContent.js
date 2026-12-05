@@ -198,7 +198,7 @@ router.get('/search', async (req, res) => {
         .limit(20)
         .lean(),
       Product.find(prodQuery)
-        .select('name category unit price currentStock minStock status')
+        .select('name category unit unitPrice currentStock minStock status')
         .sort({ name: 1 })
         .limit(20)
         .lean(),
@@ -222,7 +222,7 @@ router.get('/search', async (req, res) => {
         name: p.name,
         subtitle: p.unit || 'Product',
         category: p.category,
-        price: Number(p.price) || 0,
+        price: Number(p.unitPrice) || 0,
         stock: Number(p.currentStock) || 0,
         inStock: (Number(p.currentStock) || 0) > 0,
       })),

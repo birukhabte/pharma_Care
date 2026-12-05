@@ -41,6 +41,10 @@ const orderSchema = new mongoose.Schema({
   customerPhone: {
     type: String
   },
+  customerId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Customer'
+  },
   items: [orderItemSchema],
   subtotal: {
     type: Number,

@@ -986,7 +986,7 @@ router.get('/tax', authenticate, checkPermission('reports', 'read'), async (req,
 });
 
 // 14. Audit Log Report
-router.get('/audit-logs', authenticate, checkPermission('reports', 'read'), async (req, res) => {
+router.get('/audit-logs', authenticate, checkPermission('audit_logs', 'read'), async (req, res) => {
   try {
     const { start, end } = parseDateRange(req.query);
     const { employeeId } = req.query;
@@ -1019,6 +1019,53 @@ router.get('/audit-logs', authenticate, checkPermission('reports', 'read'), asyn
         timestamp: l.timestamp || l.createdAt,
       })),
     });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Reorder suggestions & 30-day demand forecasting
+router.get('/reorder-suggestions', authenticate, checkPermission('reports', 'read'), async (req, res) => {
+  try {
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const [medicines, recentOrders] = await Promise.all([
+      Medicine.find({}).select('name category supplier stockQty reorderLevel costPrice unitPrice').lean(),
+      Order.find({ status: 'completed', completedAt: { $gte: thirtyDaysAgo } }).select('items').lean(),
+    ]);
+
+    const sold30d = new Map();
+    for (const o of recentOrders) {
+      for (const it of o.items || []) {
+        const id = String(it.medicineId);
+        sold30d.set(id, (sold30d.get(id) || 0) + (Number(it.quantity) || 0));
+      }
+    }
+
+    const suggestions = [];
+    for (const m of medicines) {
+      const id = String(m._id);
+      const unitsSold30d = sold30d.get(id) || 0;
+      const dailyVelocity = unitsSold30d / 30;
+      const daysOfCover = dailyVelocity > 0 ? Math.floor(m.stockQty / dailyVelocity) : null;
+      const needsReorder = m.stockQty <= (m.reorderLevel || 10) || (daysOfCover !== null && daysOfCover <= 14);
+      if (needsReorder) {
+        const targetStock = Math.max((m.reorderLevel || 10) * 3, Math.ceil(dailyVelocity * 30));
+        suggestions.push({
+          id,
+          name: m.name,
+          category: m.category,
+          supplier: m.supplier || 'Unknown',
+          currentStock: m.stockQty,
+          reorderLevel: m.reorderLevel || 10,
+          unitsSold30d,
+          dailyVelocity: Number(dailyVelocity.toFixed(2)),
+          daysOfCover,
+          suggestedOrderQty: Math.max(0, targetStock - m.stockQty),
+        });
+      }
+    }
+
+    res.json({ suggestions, total: suggestions.length });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

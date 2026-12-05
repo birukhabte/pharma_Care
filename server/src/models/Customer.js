@@ -40,6 +40,16 @@ const customerSchema = new mongoose.Schema({
     default: 0,
     min: 0
   },
+  creditLimit: {
+    type: Number,
+    default: 0,
+    min: 0
+  },
+  currentBalance: {
+    type: Number,
+    default: 0,
+    min: 0
+  },
   lastPurchaseDate: Date,
   status: {
     type: String,

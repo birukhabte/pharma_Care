@@ -141,7 +141,7 @@ export default function AuthForm() {
   const router = useRouter();
   const { t } = useTranslation();
 
-  const showDemoAccounts = true;
+  const showDemoAccounts = process.env.NODE_ENV !== 'production';
 
   const loginForm = useForm<LoginFormData>({
     defaultValues: { email: '', password: '' },

@@ -52,11 +52,11 @@ export default function LanguageSwitcher({
 
   return (
     <div
-      className={`inline-flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-0.5 shadow-xs ${className}`}
+      className={`inline-flex items-center gap-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-lg p-0.5 shadow-xs ${className}`}
       role="group"
       aria-label={t('language.switchTo')}
     >
-      <Languages size={14} className="text-slate-500 ml-1.5 mr-0.5 hidden sm:block flex-shrink-0" />
+      <Languages size={14} className="text-slate-500 dark:text-slate-400 ml-1.5 mr-0.5 hidden sm:block flex-shrink-0" />
       {options.map((opt) => {
         const active = locale === opt.code;
         return (
@@ -67,7 +67,7 @@ export default function LanguageSwitcher({
             className={`px-2 sm:px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
               active
                 ? 'bg-[#0066CC] text-white shadow-xs font-semibold'
-                : 'text-slate-600 hover:bg-slate-100'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
             }`}
             aria-pressed={active}
           >

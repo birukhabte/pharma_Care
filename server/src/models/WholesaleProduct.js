@@ -26,10 +26,24 @@ const wholesaleProductSchema = new mongoose.Schema({
     trim: true,
     default: ''
   },
+  wholesaleCategory: {
+    type: String,
+    trim: true,
+    default: ''
+  },
   unitOfMeasurement: {
     type: String,
     trim: true,
     default: 'Pack'
+  },
+  packaging: {
+    baseUnit: { type: String, trim: true, default: 'Tablet' },
+    levels: [{
+      name: { type: String, required: true, trim: true },
+      conversionFactor: { type: Number, required: true, min: 1 }
+    }],
+    sellingUnit: { type: String, trim: true, default: 'Pack' },
+    packSummary: { type: String, trim: true, default: '' }
   },
   description: {
     type: String,
@@ -39,6 +53,23 @@ const wholesaleProductSchema = new mongoose.Schema({
   images: {
     type: [String],
     default: []
+  },
+  coldChain: {
+    type: Boolean,
+    default: false
+  },
+  vatExempt: {
+    type: Boolean,
+    default: false
+  },
+  efdaRegistrationNumber: {
+    type: String,
+    trim: true,
+    default: ''
+  },
+  efdaExpiryDate: {
+    type: Date,
+    default: null
   },
   prescriptionRequired: {
     type: Boolean,
@@ -73,13 +104,13 @@ const wholesaleProductSchema = new mongoose.Schema({
   status: {
     type: String,
     enum: ['active', 'inactive', 'archived'],
-    default: 'active'
+    default: 'inactive'
   }
 }, {
   timestamps: true
 });
 
-wholesaleProductSchema.index({ wholesalerId: 1, medicineId: 1 }, { unique: true });
+wholesaleProductSchema.index({ wholesalerId: 1, medicineId: 1, unitOfMeasurement: 1 }, { unique: true });
 wholesaleProductSchema.index({ wholesalerId: 1, sku: 1 }, { unique: true });
 wholesaleProductSchema.index({ wholesalerId: 1, status: 1 });
 wholesaleProductSchema.index({ medicineId: 1, status: 1 });

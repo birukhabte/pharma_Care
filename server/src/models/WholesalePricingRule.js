@@ -21,6 +21,11 @@ const wholesalePricingRuleSchema = new mongoose.Schema({
     ref: 'WholesaleCustomer',
     default: null
   },
+  customerGroup: {
+    type: String,
+    trim: true,
+    default: ''
+  },
   label: {
     type: String,
     trim: true,
@@ -44,6 +49,11 @@ const wholesalePricingRuleSchema = new mongoose.Schema({
     type: Number,
     min: 0,
     max: 100,
+    default: 0
+  },
+  discountAmount: {
+    type: Number,
+    min: 0,
     default: 0
   },
   validFrom: {

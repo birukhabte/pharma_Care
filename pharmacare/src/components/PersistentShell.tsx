@@ -129,14 +129,19 @@ export default function PersistentShell({ children }: { children: React.ReactNod
           ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
         `}
       >
-        <Sidebar collapsed={collapsed} mobileOpen={mobileOpen} onToggle={handleToggleCollapse} />
+        <Sidebar
+          collapsed={collapsed}
+          mobileOpen={mobileOpen}
+          onToggle={handleToggleCollapse}
+          onCloseMobile={() => setMobileOpen(false)}
+        />
       </div>
 
       {/* Main content */}
       <div
         className={`
           flex-1 flex flex-col min-w-0 transition-all duration-300
-          ${collapsed ? 'lg:ml-16' : 'lg:ml-60'}
+          ${collapsed ? 'lg:ml-16' : 'lg:ml-64'}
         `}
       >
         <Topbar

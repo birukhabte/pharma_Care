@@ -77,6 +77,19 @@ const medicineSchema = new mongoose.Schema({
     enum: ['OTC', 'H', 'H1', 'X', 'G'],
     default: 'H'
   },
+  controlled: {
+    type: Boolean,
+    default: false
+  },
+  efdaRegistrationNumber: {
+    type: String,
+    trim: true,
+    default: ''
+  },
+  efdaExpiryDate: {
+    type: Date,
+    default: null
+  },
   batchNumber: {
     type: String,
     trim: true,

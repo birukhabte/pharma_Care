@@ -5,6 +5,8 @@ const Wholesaler = require('../models/Wholesaler');
 const User = require('../models/User');
 const Notification = require('../models/Notification');
 const AuditLog = require('../models/AuditLog');
+const Medicine = require('../models/Medicine');
+const MedicineCatalogRequest = require('../models/MedicineCatalogRequest');
 const authMiddleware = require('../middleware/auth');
 const { requireRole } = require('../middleware/rbac');
 const { logAudit } = require('../utils/auditLogger');
@@ -217,6 +219,52 @@ router.patch(
     }
   }
 );
+
+// Shared Medicine Catalog Requests from Wholesalers
+router.get('/medicine-requests/list', async (req, res) => {
+  try {
+    const requests = await MedicineCatalogRequest.find({})
+      .populate('wholesalerId', 'businessName')
+      .sort({ createdAt: -1 })
+      .lean();
+    res.json({ requests });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to load catalog requests' });
+  }
+});
+
+router.patch('/medicine-requests/:id', async (req, res) => {
+  try {
+    const { status, rejectionReason } = req.body;
+    const reqDoc = await MedicineCatalogRequest.findById(req.params.id);
+    if (!reqDoc) return res.status(404).json({ error: 'Catalog request not found' });
+
+    if (status === 'APPROVED') {
+      const med = await Medicine.create({
+        name: reqDoc.name,
+        genericName: reqDoc.genericName,
+        strength: reqDoc.strength,
+        dosageForm: reqDoc.dosageForm,
+        manufacturer: reqDoc.manufacturer || 'Unknown',
+        category: reqDoc.category || 'General',
+        schedule: reqDoc.schedule || 'H',
+        controlled: Boolean(reqDoc.controlled),
+        efdaRegistrationNumber: reqDoc.efdaRegistrationNumber || '',
+        efdaExpiryDate: reqDoc.efdaExpiryDate || null,
+        stockQty: 0
+      });
+      reqDoc.approvedMedicineId = med._id;
+    } else if (status === 'REJECTED') {
+      reqDoc.rejectionReason = rejectionReason || 'Rejected by administrator';
+    }
+    reqDoc.status = status;
+    reqDoc.reviewedBy = req.user.id;
+    await reqDoc.save();
+    res.json({ request: reqDoc });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to review catalog request' });
+  }
+});
 
 module.exports = router;
 

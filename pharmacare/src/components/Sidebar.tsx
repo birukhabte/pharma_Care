@@ -28,7 +28,8 @@ import {
   Wallet,
   RotateCcw,
   ShieldCheck,
-  ShoppingBag
+  ShoppingBag,
+  X
 } from 'lucide-react';
 
 interface NavItem {
@@ -285,9 +286,10 @@ interface SidebarProps {
   collapsed: boolean;
   mobileOpen?: boolean;
   onToggle: () => void;
+  onCloseMobile?: () => void;
 }
 
-const Sidebar = memo(function Sidebar({ collapsed, mobileOpen = false, onToggle }: SidebarProps) {
+const Sidebar = memo(function Sidebar({ collapsed, mobileOpen = false, onToggle, onCloseMobile }: SidebarProps) {
   const isCollapsed = collapsed && !mobileOpen;
   const pathname = usePathname();
   const router = useRouter();
@@ -378,17 +380,27 @@ const Sidebar = memo(function Sidebar({ collapsed, mobileOpen = false, onToggle 
       className={`
         h-full bg-[#1B4353] text-white flex flex-col
         transition-all duration-300 ease-in-out
-        ${isCollapsed ? 'w-16' : 'w-60'}
+        ${isCollapsed ? 'w-16' : 'w-72 max-w-[85vw] lg:w-64'}
       `}
       style={{ boxSizing: 'border-box' }}
     >
       {/* Top Company Logo Header */}
       <div
-        className={`flex flex-col items-center justify-center flex-shrink-0 border-b border-white/10 ${
+        className={`relative flex flex-col items-center justify-center flex-shrink-0 border-b border-white/10 ${
           isCollapsed ? 'py-4 px-2' : 'pt-6 pb-5 px-4'
         }`}
       >
-        <Link href="/dashboard" className="flex flex-col items-center group">
+        {mobileOpen && onCloseMobile && (
+          <button
+            type="button"
+            onClick={onCloseMobile}
+            aria-label="Close navigation menu"
+            className="lg:hidden absolute top-3 right-3 p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10 cursor-pointer"
+          >
+            <X size={20} />
+          </button>
+        )}
+        <Link href={accountType === 'WHOLESALER' ? '/wholesaler/dashboard' : '/dashboard'} onClick={onCloseMobile} className="flex flex-col items-center group">
           <div
             className={`rounded-2xl bg-[#3B3B3B] p-1 flex items-center justify-center shadow-sm ring-2 ring-white/20 transition-transform group-hover:scale-105 overflow-hidden ${
               isCollapsed ? 'w-10 h-10' : 'w-14 h-14'
@@ -419,9 +431,9 @@ const Sidebar = memo(function Sidebar({ collapsed, mobileOpen = false, onToggle 
             const label = t(item.label);
             return (
               <li key={item.id}>
-                <Link href={item.href} title={isCollapsed ? label : undefined}>
+                <Link href={item.href} onClick={onCloseMobile} title={isCollapsed ? label : undefined}>
                   <span
-                    className={`flex items-center gap-3 text-sm transition-all duration-150 relative ${
+                    className={`flex items-center gap-3 text-sm min-h-[44px] transition-all duration-150 relative ${
                       isCollapsed
                         ? `justify-center mx-2 py-2.5 rounded-xl ${
                             isActive
@@ -471,9 +483,9 @@ const Sidebar = memo(function Sidebar({ collapsed, mobileOpen = false, onToggle 
             const label = t(item.label);
             return (
               <li key={item.id}>
-                <Link href={item.href} title={isCollapsed ? label : undefined}>
+                <Link href={item.href} onClick={onCloseMobile} title={isCollapsed ? label : undefined}>
                   <span
-                    className={`flex items-center gap-3 text-sm transition-all duration-150 ${
+                    className={`flex items-center gap-3 text-sm min-h-[44px] transition-all duration-150 ${
                       isCollapsed
                         ? `justify-center mx-2 py-2.5 rounded-xl ${
                             isActive
@@ -509,9 +521,9 @@ const Sidebar = memo(function Sidebar({ collapsed, mobileOpen = false, onToggle 
             const label = t(item.label);
             return (
               <li key={item.id}>
-                <Link href={item.href} title={isCollapsed ? label : undefined}>
+                <Link href={item.href} onClick={onCloseMobile} title={isCollapsed ? label : undefined}>
                   <span
-                    className={`flex items-center gap-3 text-sm transition-all duration-150 ${
+                    className={`flex items-center gap-3 text-sm min-h-[44px] transition-all duration-150 ${
                       isCollapsed
                         ? `justify-center mx-2 py-2.5 rounded-xl ${
                             isActive

@@ -57,11 +57,11 @@ export default function WholesalerReturnsPage() {
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <div className="flex items-center gap-3">
         <RotateCcw className="text-[#0C4A6E]" size={24} />
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Returns & Expiry Inspection</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Returns & Expiry Inspection</h1>
           <p className="text-sm text-slate-500">Review pharmacy return requests, inspect received goods, and issue credit notes or refunds</p>
         </div>
       </div>

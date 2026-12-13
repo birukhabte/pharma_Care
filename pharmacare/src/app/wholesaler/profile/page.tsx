@@ -77,7 +77,7 @@ export default function WholesalerProfilePage() {
   }
 
   return (
-    <div className="p-6 space-y-6 max-w-5xl mx-auto">
+    <div className="space-y-4 sm:space-y-6 max-w-5xl mx-auto">
       <div className="bg-white rounded-2xl border border-[#D4E3EB] p-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <div className="w-12 h-12 rounded-xl bg-[#0C4A6E] text-white flex items-center justify-center">

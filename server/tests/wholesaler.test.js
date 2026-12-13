@@ -203,40 +203,97 @@ test('2. Platform admin can approve wholesalers and reject with reason', async (
   assert.equal(approveB.status, 200);
 });
 
-test('3. Catalog creation reuses shared Medicine, enforces bulk pricing rules, and supports warehouses/batches', async () => {
+test('3. Catalog creation reuses shared Medicine, enforces bulk pricing rules, EFDA activation & packaging', async () => {
   const ts = Date.now();
-  // Create product A (creates shared Medicine)
+  // Create shared Medicine (simulating approved shared catalog item)
+  const sharedMed = await Medicine.create({
+    name: `Paracetamol Test ${ts}`,
+    genericName: 'Acetaminophen',
+    category: 'Analgesics',
+    manufacturer: 'EPHARM',
+    dosageForm: 'Tablet',
+    strength: '500mg',
+    schedule: 'OTC',
+    efdaRegistrationNumber: `EFDA-${ts}`,
+    efdaExpiryDate: new Date('2029-12-31'),
+    stockQty: 0,
+  });
+  createdMedicineId = sharedMed._id;
+  createdIds.medicines.push(createdMedicineId);
+
+  // Wholesaler can submit a catalog request when medicine is not found
+  const medReq = await apiFetch('/wholesaler/catalog/medicine-requests', wholesalerAToken, {
+    method: 'POST',
+    body: JSON.stringify({
+      name: `NewMed ${ts}`,
+      genericName: 'NewGeneric',
+      strength: '250mg',
+      dosageForm: 'Capsule',
+    }),
+  });
+  assert.equal(medReq.status, 201);
+
+  // Activation blocked if EFDA expiry is expired
+  const badActivate = await apiFetch('/wholesaler/catalog/products', wholesalerAToken, {
+    method: 'POST',
+    body: JSON.stringify({
+      medicineId: createdMedicineId,
+      sku: `SKU-BAD-${ts}`,
+      wholesalePrice: 15,
+      moq: 10,
+      efdaRegistrationNumber: 'EFDA-OLD',
+      efdaExpiryDate: '2020-01-01',
+      status: 'active',
+    }),
+  });
+  assert.equal(badActivate.status, 400);
+
+  // Create product A reusing shared Medicine with packaging & valid EFDA
   const prodRes = await apiFetch('/wholesaler/catalog/products', wholesalerAToken, {
     method: 'POST',
     body: JSON.stringify({
-      medicineName: `Paracetamol Test ${ts}`,
-      genericName: 'Acetaminophen',
-      category: 'Analgesics',
-      manufacturer: 'EPHARM',
-      dosageForm: 'Tablet',
-      strength: '500mg',
+      medicineId: createdMedicineId,
       sku: `SKU-PARA-${ts}`,
       wholesalePrice: 15,
       moq: 10,
+      efdaRegistrationNumber: `EFDA-${ts}`,
+      efdaExpiryDate: '2029-12-31',
+      status: 'active',
+      packaging: {
+        baseUnit: 'Tablet',
+        levels: [{ name: 'Strip', conversionFactor: 10 }, { name: 'Box', conversionFactor: 100 }],
+        sellingUnit: 'Box',
+      },
     }),
   });
   assert.equal(prodRes.status, 201);
   productAId = prodRes.body.product._id;
-  createdMedicineId = prodRes.body.product.medicineId._id;
-  createdIds.medicines.push(createdMedicineId);
+  assert.equal(prodRes.body.product.packaging.packSummary, 'Box of 100');
 
-  // Add bulk pricing tier: 50+ -> 14 ETB, 100+ -> 13 ETB
-  const tier50 = await apiFetch('/wholesaler/catalog/pricing-rules', wholesalerAToken, {
-    method: 'POST',
-    body: JSON.stringify({ wholesaleProductId: productAId, ruleType: 'bulk_tier', minQty: 50, maxQty: 99, unitPrice: 14 }),
+  // Overlapping / gap tiers must be rejected
+  const gapTiers = await apiFetch(`/wholesaler/catalog/pricing-rules/bulk-tiers/${productAId}`, wholesalerAToken, {
+    method: 'PUT',
+    body: JSON.stringify({
+      tiers: [
+        { minQty: 1, maxQty: 40, unitPrice: 15 },
+        { minQty: 50, maxQty: 99, unitPrice: 14 },
+      ],
+    }),
   });
-  assert.equal(tier50.status, 201);
+  assert.equal(gapTiers.status, 400);
 
-  const tier100 = await apiFetch('/wholesaler/catalog/pricing-rules', wholesalerAToken, {
-    method: 'POST',
-    body: JSON.stringify({ wholesaleProductId: productAId, ruleType: 'bulk_tier', minQty: 100, unitPrice: 13 }),
+  // Continuous tiers (1-49 -> 15, 50-99 -> 14, 100+ -> 13) accepted
+  const validTiers = await apiFetch(`/wholesaler/catalog/pricing-rules/bulk-tiers/${productAId}`, wholesalerAToken, {
+    method: 'PUT',
+    body: JSON.stringify({
+      tiers: [
+        { minQty: 1, maxQty: 49, unitPrice: 15 },
+        { minQty: 50, maxQty: 99, unitPrice: 14 },
+        { minQty: 100, maxQty: null, unitPrice: 13 },
+      ],
+    }),
   });
-  assert.equal(tier100.status, 201);
+  assert.equal(validTiers.status, 200);
 
   const preview60 = await apiFetch('/wholesaler/catalog/pricing-rules/preview', wholesalerAToken, {
     method: 'POST',
@@ -244,6 +301,7 @@ test('3. Catalog creation reuses shared Medicine, enforces bulk pricing rules, a
   });
   assert.equal(preview60.status, 200);
   assert.equal(preview60.body.unitPrice, 14);
+  assert.equal(preview60.body.ruleSource, 'bulk_tier');
 
   // Create two warehouses & receive batch
   const wh1 = await apiFetch('/wholesaler/inventory/warehouses', wholesalerAToken, {

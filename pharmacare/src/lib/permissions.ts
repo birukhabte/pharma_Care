@@ -172,10 +172,10 @@ const PERMISSIONS: Record<Role, Partial<Record<Resource, Action[]>>> = {
 
   sales_officer: {
     wholesaler_dashboard: ['read'],
-    wholesaler_catalog: ['read'],
-    wholesaler_pricing: ['create', 'read', 'update'],
+    wholesaler_catalog: ['create', 'read', 'update', 'delete'],
+    wholesaler_pricing: ['create', 'read', 'update', 'delete'],
     wholesaler_customers: ['create', 'read', 'update'],
-    wholesaler_orders: ['read', 'update'],
+    wholesaler_orders: ['create', 'read', 'update'],
     wholesaler_reports: ['read'],
     notifications: ['read', 'update']
   },
@@ -184,7 +184,7 @@ const PERMISSIONS: Record<Role, Partial<Record<Resource, Action[]>>> = {
     wholesaler_dashboard: ['read'],
     wholesaler_catalog: ['read'],
     wholesaler_customers: ['read'],
-    wholesaler_orders: ['read', 'update'],
+    wholesaler_orders: ['create', 'read', 'update'],
     wholesaler_deliveries: ['create', 'read', 'update'],
     wholesaler_returns: ['read', 'update'],
     wholesaler_reports: ['read'],

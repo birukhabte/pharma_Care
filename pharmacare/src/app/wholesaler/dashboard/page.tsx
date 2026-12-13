@@ -74,10 +74,10 @@ export default function WholesalerDashboardPage() {
   ];
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Wholesaler Dashboard</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Wholesaler Dashboard</h1>
           <p className="text-sm text-slate-500">Real-time wholesale operations, inventory, orders, and financial overview</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -96,7 +96,7 @@ export default function WholesalerDashboardPage() {
               <span className="text-xs font-semibold uppercase tracking-wide">{c.label}</span>
               <span className="p-2 rounded-xl bg-[#E2EFF5] text-[#0C4A6E]">{c.icon}</span>
             </div>
-            <p className="text-2xl font-bold text-slate-900">{c.value}</p>
+            <p className="text-xl sm:text-2xl font-bold text-slate-900">{c.value}</p>
             <p className="text-xs text-slate-500 mt-1">{c.sub}</p>
           </div>
         ))}

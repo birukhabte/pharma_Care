@@ -59,11 +59,11 @@ export default function WholesalerStaffPage() {
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <div className="flex items-center gap-3">
         <Users className="text-[#0C4A6E]" size={24} />
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Wholesaler Staff & Permissions</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Wholesaler Staff & Permissions</h1>
           <p className="text-sm text-slate-500">Create role-scoped accounts for your warehouse, inventory, sales, order, finance, and delivery teams</p>
         </div>
       </div>

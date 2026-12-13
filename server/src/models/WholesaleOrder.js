@@ -47,7 +47,7 @@ const wholesaleOrderSchema = new mongoose.Schema({
   pharmacyUserId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
-    required: true
+    default: null
   },
   wholesaleCustomerId: {
     type: mongoose.Schema.Types.ObjectId,

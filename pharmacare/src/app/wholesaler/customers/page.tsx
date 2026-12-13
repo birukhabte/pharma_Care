@@ -55,11 +55,11 @@ export default function WholesalerCustomersPage() {
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <div className="flex items-center gap-3">
         <Users className="text-[#0C4A6E]" size={24} />
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Pharmacy Customers</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Pharmacy Customers</h1>
           <p className="text-sm text-slate-500">Manage registered pharmacy buyers, credit limits, payment terms, and purchase history</p>
         </div>
       </div>

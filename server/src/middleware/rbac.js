@@ -58,7 +58,82 @@ const PERMISSIONS = {
     dashboard: ['read'],
     customers: ['read'],
     inventory: ['read'],
-    audit_logs: ['read']
+    audit_logs: ['read'],
+    wholesaler_dashboard: ['read'],
+    wholesaler_finance: ['create', 'read', 'update'],
+    wholesaler_reports: ['read', 'export'],
+    wholesaler_orders: ['read'],
+    wholesaler_customers: ['read'],
+    wholesaler_purchases: ['read']
+  },
+
+  // Wholesaler Owner - Full control of own wholesaler tenant
+  wholesaler_owner: {
+    wholesaler_dashboard: ['read'],
+    wholesaler_profile: ['read', 'update'],
+    wholesaler_catalog: ['create', 'read', 'update', 'delete'],
+    wholesaler_pricing: ['create', 'read', 'update', 'delete'],
+    wholesaler_inventory: ['create', 'read', 'update', 'delete'],
+    wholesaler_customers: ['create', 'read', 'update', 'delete'],
+    wholesaler_orders: ['create', 'read', 'update', 'approve'],
+    wholesaler_suppliers: ['create', 'read', 'update', 'delete'],
+    wholesaler_purchases: ['create', 'read', 'update', 'approve'],
+    wholesaler_deliveries: ['create', 'read', 'update'],
+    wholesaler_finance: ['create', 'read', 'update'],
+    wholesaler_returns: ['create', 'read', 'update', 'approve'],
+    wholesaler_reports: ['read', 'export'],
+    wholesaler_staff: ['create', 'read', 'update', 'delete']
+  },
+
+  // Warehouse Manager - Warehouses, inventory, purchasing, deliveries
+  warehouse_manager: {
+    wholesaler_dashboard: ['read'],
+    wholesaler_catalog: ['read'],
+    wholesaler_inventory: ['create', 'read', 'update', 'delete'],
+    wholesaler_suppliers: ['create', 'read', 'update'],
+    wholesaler_purchases: ['create', 'read', 'update', 'approve'],
+    wholesaler_deliveries: ['create', 'read', 'update'],
+    wholesaler_returns: ['read', 'update'],
+    wholesaler_reports: ['read']
+  },
+
+  // Inventory Officer - Stock & batch operations only
+  inventory_officer: {
+    wholesaler_dashboard: ['read'],
+    wholesaler_catalog: ['read'],
+    wholesaler_inventory: ['create', 'read', 'update'],
+    wholesaler_purchases: ['read', 'update'],
+    wholesaler_returns: ['read', 'update'],
+    wholesaler_reports: ['read']
+  },
+
+  // Sales Officer - Customers, pricing, orders
+  sales_officer: {
+    wholesaler_dashboard: ['read'],
+    wholesaler_catalog: ['read'],
+    wholesaler_pricing: ['create', 'read', 'update'],
+    wholesaler_customers: ['create', 'read', 'update'],
+    wholesaler_orders: ['read', 'update'],
+    wholesaler_reports: ['read']
+  },
+
+  // Order Manager - Order lifecycle & returns
+  order_manager: {
+    wholesaler_dashboard: ['read'],
+    wholesaler_catalog: ['read'],
+    wholesaler_customers: ['read'],
+    wholesaler_orders: ['read', 'update', 'approve'],
+    wholesaler_deliveries: ['create', 'read', 'update'],
+    wholesaler_returns: ['read', 'update', 'approve'],
+    wholesaler_reports: ['read']
+  },
+
+  // Delivery Manager - Dispatch & delivery tracking
+  delivery_manager: {
+    wholesaler_dashboard: ['read'],
+    wholesaler_orders: ['read'],
+    wholesaler_deliveries: ['create', 'read', 'update'],
+    wholesaler_reports: ['read']
   }
 };
 
@@ -115,11 +190,53 @@ const requireRole = (...allowedRoles) => {
   };
 };
 
+const Wholesaler = require('../models/Wholesaler');
+
+const requireAccountType = (...allowedTypes) => {
+  return (req, res, next) => {
+    const accountType = req.user?.accountType || 'PHARMACY';
+    if (!allowedTypes.includes(accountType)) {
+      return res.status(403).json({
+        error: 'Forbidden - Account type not allowed',
+        required: allowedTypes,
+        current: accountType
+      });
+    }
+    next();
+  };
+};
+
+const requireWholesaler = ({ requireApproved = true } = {}) => {
+  return async (req, res, next) => {
+    try {
+      if ((req.user?.accountType || 'PHARMACY') !== 'WHOLESALER' || !req.user?.wholesalerId) {
+        return res.status(403).json({ error: 'Forbidden - Wholesaler account required' });
+      }
+      const wholesaler = await Wholesaler.findById(req.user.wholesalerId).lean();
+      if (!wholesaler) {
+        return res.status(404).json({ error: 'Wholesaler profile not found' });
+      }
+      if (requireApproved && wholesaler.status !== 'APPROVED') {
+        return res.status(403).json({
+          error: `Wholesaler account is ${wholesaler.status}. Approval is required for this operation.`,
+          wholesalerStatus: wholesaler.status
+        });
+      }
+      req.wholesaler = wholesaler;
+      next();
+    } catch (err) {
+      res.status(500).json({ error: 'Failed to verify wholesaler tenant' });
+    }
+  };
+};
+
 module.exports = {
   PERMISSIONS,
   hasPermission,
   checkPermission,
-  requireRole
+  requireRole,
+  requireAccountType,
+  requireWholesaler
 };
 // Commit on 2024-06-10 at 12:7
 // Commit on 2024-06-11 at 18:20

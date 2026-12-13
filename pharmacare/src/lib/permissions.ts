@@ -1,10 +1,50 @@
 // Frontend Role-Based Access Control
 
-export type Role = 'admin' | 'pharmacist' | 'inventory_manager' | 'cashier' | 'accountant';
-export type Resource = 'users' | 'medicines' | 'sales' | 'reports' | 'suppliers' | 'settings' | 'dashboard' | 'customers' | 'prescriptions' | 'inventory' | 'notifications';
+export type Role =
+  | 'admin'
+  | 'pharmacist'
+  | 'inventory_manager'
+  | 'cashier'
+  | 'accountant'
+  | 'wholesaler_owner'
+  | 'warehouse_manager'
+  | 'inventory_officer'
+  | 'sales_officer'
+  | 'order_manager'
+  | 'delivery_manager';
+
+export type Resource =
+  | 'users'
+  | 'medicines'
+  | 'sales'
+  | 'reports'
+  | 'suppliers'
+  | 'settings'
+  | 'dashboard'
+  | 'customers'
+  | 'prescriptions'
+  | 'inventory'
+  | 'notifications'
+  | 'marketplace'
+  | 'admin_wholesalers'
+  | 'wholesaler_dashboard'
+  | 'wholesaler_profile'
+  | 'wholesaler_catalog'
+  | 'wholesaler_pricing'
+  | 'wholesaler_inventory'
+  | 'wholesaler_customers'
+  | 'wholesaler_orders'
+  | 'wholesaler_suppliers'
+  | 'wholesaler_purchases'
+  | 'wholesaler_deliveries'
+  | 'wholesaler_finance'
+  | 'wholesaler_returns'
+  | 'wholesaler_reports'
+  | 'wholesaler_staff';
+
 export type Action = 'create' | 'read' | 'update' | 'delete' | 'export';
 
-const PERMISSIONS: Record<Role, Record<Resource, Action[]>> = {
+const PERMISSIONS: Record<Role, Partial<Record<Resource, Action[]>>> = {
   // Admin - Full control
   admin: {
     users: ['create', 'read', 'update', 'delete'],
@@ -17,7 +57,9 @@ const PERMISSIONS: Record<Role, Record<Resource, Action[]>> = {
     customers: ['create', 'read', 'update', 'delete'],
     prescriptions: ['create', 'read', 'update', 'delete'],
     inventory: ['create', 'read', 'update', 'delete'],
-    notifications: ['read', 'update', 'delete']
+    notifications: ['read', 'update', 'delete'],
+    marketplace: ['create', 'read', 'update'],
+    admin_wholesalers: ['create', 'read', 'update', 'delete']
   },
   
   // Pharmacist - Daily operations
@@ -32,7 +74,8 @@ const PERMISSIONS: Record<Role, Record<Resource, Action[]>> = {
     customers: ['read'],
     prescriptions: ['create', 'read', 'update'],
     inventory: ['read'],
-    notifications: ['read', 'update']
+    notifications: ['read', 'update'],
+    marketplace: ['create', 'read']
   },
   
   // Inventory Manager - Stock management
@@ -47,7 +90,8 @@ const PERMISSIONS: Record<Role, Record<Resource, Action[]>> = {
     customers: [],
     prescriptions: [],
     inventory: ['create', 'read', 'update', 'delete'],
-    notifications: ['read', 'update']
+    notifications: ['read', 'update'],
+    marketplace: ['create', 'read']
   },
   
   // Cashier - Sales and checkout
@@ -77,6 +121,81 @@ const PERMISSIONS: Record<Role, Record<Resource, Action[]>> = {
     customers: ['read'],
     prescriptions: [],
     inventory: ['read'],
+    notifications: ['read', 'update'],
+    wholesaler_dashboard: ['read'],
+    wholesaler_finance: ['create', 'read', 'update'],
+    wholesaler_reports: ['read', 'export'],
+    wholesaler_orders: ['read'],
+    wholesaler_customers: ['read'],
+    wholesaler_purchases: ['read']
+  },
+
+  wholesaler_owner: {
+    wholesaler_dashboard: ['read'],
+    wholesaler_profile: ['read', 'update'],
+    wholesaler_catalog: ['create', 'read', 'update', 'delete'],
+    wholesaler_pricing: ['create', 'read', 'update', 'delete'],
+    wholesaler_inventory: ['create', 'read', 'update', 'delete'],
+    wholesaler_customers: ['create', 'read', 'update', 'delete'],
+    wholesaler_orders: ['create', 'read', 'update'],
+    wholesaler_suppliers: ['create', 'read', 'update', 'delete'],
+    wholesaler_purchases: ['create', 'read', 'update'],
+    wholesaler_deliveries: ['create', 'read', 'update'],
+    wholesaler_finance: ['create', 'read', 'update'],
+    wholesaler_returns: ['create', 'read', 'update'],
+    wholesaler_reports: ['read', 'export'],
+    wholesaler_staff: ['create', 'read', 'update', 'delete'],
+    notifications: ['read', 'update']
+  },
+
+  warehouse_manager: {
+    wholesaler_dashboard: ['read'],
+    wholesaler_catalog: ['read'],
+    wholesaler_inventory: ['create', 'read', 'update', 'delete'],
+    wholesaler_suppliers: ['create', 'read', 'update'],
+    wholesaler_purchases: ['create', 'read', 'update'],
+    wholesaler_deliveries: ['create', 'read', 'update'],
+    wholesaler_returns: ['read', 'update'],
+    wholesaler_reports: ['read'],
+    notifications: ['read', 'update']
+  },
+
+  inventory_officer: {
+    wholesaler_dashboard: ['read'],
+    wholesaler_catalog: ['read'],
+    wholesaler_inventory: ['create', 'read', 'update'],
+    wholesaler_purchases: ['read', 'update'],
+    wholesaler_returns: ['read', 'update'],
+    wholesaler_reports: ['read'],
+    notifications: ['read', 'update']
+  },
+
+  sales_officer: {
+    wholesaler_dashboard: ['read'],
+    wholesaler_catalog: ['read'],
+    wholesaler_pricing: ['create', 'read', 'update'],
+    wholesaler_customers: ['create', 'read', 'update'],
+    wholesaler_orders: ['read', 'update'],
+    wholesaler_reports: ['read'],
+    notifications: ['read', 'update']
+  },
+
+  order_manager: {
+    wholesaler_dashboard: ['read'],
+    wholesaler_catalog: ['read'],
+    wholesaler_customers: ['read'],
+    wholesaler_orders: ['read', 'update'],
+    wholesaler_deliveries: ['create', 'read', 'update'],
+    wholesaler_returns: ['read', 'update'],
+    wholesaler_reports: ['read'],
+    notifications: ['read', 'update']
+  },
+
+  delivery_manager: {
+    wholesaler_dashboard: ['read'],
+    wholesaler_orders: ['read'],
+    wholesaler_deliveries: ['create', 'read', 'update'],
+    wholesaler_reports: ['read'],
     notifications: ['read', 'update']
   }
 };
@@ -118,13 +237,42 @@ export const checkAccess = (resource: Resource, action: Action): boolean => {
   return hasPermission(role, resource, action);
 };
 
+export const getUserAccountType = (): 'PHARMACY' | 'WHOLESALER' | 'PLATFORM_ADMIN' => {
+  if (typeof window === 'undefined') return 'PHARMACY';
+  try {
+    const user = localStorage.getItem('user');
+    if (!user) return 'PHARMACY';
+    const userData = JSON.parse(user);
+    return userData.accountType || 'PHARMACY';
+  } catch {
+    return 'PHARMACY';
+  }
+};
+
+export const getWholesalerStatus = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  try {
+    const user = localStorage.getItem('user');
+    if (!user) return null;
+    return JSON.parse(user).wholesalerStatus || null;
+  } catch {
+    return null;
+  }
+};
+
 // Role display names
 export const ROLE_LABELS: Record<Role, string> = {
   admin: 'Administrator',
   pharmacist: 'Pharmacist',
   inventory_manager: 'Inventory Manager',
   cashier: 'Cashier',
-  accountant: 'Accountant'
+  accountant: 'Accountant',
+  wholesaler_owner: 'Wholesaler Owner',
+  warehouse_manager: 'Warehouse Manager',
+  inventory_officer: 'Inventory Officer',
+  sales_officer: 'Sales Officer',
+  order_manager: 'Order Manager',
+  delivery_manager: 'Delivery Manager'
 };
 
 // Role descriptions
@@ -133,7 +281,13 @@ export const ROLE_DESCRIPTIONS: Record<Role, string> = {
   pharmacist: 'Daily operations - view medicines, process sales, generate invoices',
   inventory_manager: 'Stock management - add/update medicines, track inventory, monitor expiry',
   cashier: 'Sales operations - process sales, view inventory, handle checkout',
-  accountant: 'Financial reporting, profit & loss, tax, and audit log review'
+  accountant: 'Financial reporting, profit & loss, tax, and audit log review',
+  wholesaler_owner: 'Full control over wholesaler business, staff, catalog, orders, and finance',
+  warehouse_manager: 'Manage warehouses, batch inventory, purchasing, and deliveries',
+  inventory_officer: 'Receive stock, manage batches, adjustments, and stock transfers',
+  sales_officer: 'Manage pharmacy customers, pricing rules, and wholesale orders',
+  order_manager: 'Process wholesale orders, coordinate fulfillment, and review returns',
+  delivery_manager: 'Assign drivers/vehicles, dispatch shipments, and confirm deliveries'
 };
 
 // Custom hook for permissions

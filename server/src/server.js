@@ -28,6 +28,15 @@ const expenseRoutes = require('./routes/expenses');
 const batchRoutes = require('./routes/batches');
 const shiftRoutes = require('./routes/shifts');
 const backupRoutes = require('./routes/backup');
+const wholesalerRoutes = require('./routes/wholesalers');
+const adminWholesalerRoutes = require('./routes/adminWholesalers');
+const wholesalerCatalogRoutes = require('./routes/wholesalerCatalog');
+const wholesalerInventoryRoutes = require('./routes/wholesalerInventory');
+const wholesalerCustomerRoutes = require('./routes/wholesalerCustomers');
+const wholesalerOrderRoutes = require('./routes/wholesalerOrders');
+const marketplaceRoutes = require('./routes/marketplace');
+const wholesalerOperationsRoutes = require('./routes/wholesalerOperations');
+const wholesalerReportRoutes = require('./routes/wholesalerReports');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -85,6 +94,15 @@ app.use('/api/expenses', expenseRoutes);
 app.use('/api/batches', batchRoutes);
 app.use('/api/shifts', shiftRoutes);
 app.use('/api/backup', backupRoutes);
+app.use('/api/wholesalers', wholesalerRoutes);
+app.use('/api/admin/wholesalers', adminWholesalerRoutes);
+app.use('/api/wholesaler/catalog', wholesalerCatalogRoutes);
+app.use('/api/wholesaler/inventory', wholesalerInventoryRoutes);
+app.use('/api/wholesaler/customers', wholesalerCustomerRoutes);
+app.use('/api/wholesaler/orders', wholesalerOrderRoutes);
+app.use('/api/marketplace', marketplaceRoutes);
+app.use('/api/wholesaler', wholesalerOperationsRoutes);
+app.use('/api/wholesaler/reports', wholesalerReportRoutes);
 
 // Root route
 app.get('/', (req, res) => {

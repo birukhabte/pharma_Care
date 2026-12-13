@@ -4,10 +4,32 @@ import React, { useState, useEffect, memo } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import AppLogo from '@/components/ui/AppLogo';
-import { getUserRole, canRead } from '@/lib/permissions';
+import { getUserRole, getUserAccountType, canRead } from '@/lib/permissions';
 import { api } from '@/lib/api';
 import { useTranslation } from '@/i18n';
-import { LayoutDashboard, Pill, ShoppingCart, BarChart3, Package, Users, Settings, ChevronLeft, ChevronRight, LogOut, Truck, ClipboardList, UserCog, Bell, Store } from 'lucide-react';
+import {
+  LayoutDashboard,
+  Pill,
+  ShoppingCart,
+  BarChart3,
+  Package,
+  Users,
+  Settings,
+  ChevronLeft,
+  ChevronRight,
+  LogOut,
+  Truck,
+  ClipboardList,
+  UserCog,
+  Bell,
+  Store,
+  Building2,
+  Warehouse,
+  Wallet,
+  RotateCcw,
+  ShieldCheck,
+  ShoppingBag
+} from 'lucide-react';
 
 interface NavItem {
   id: string;
@@ -18,6 +40,7 @@ interface NavItem {
   group: string;
   resource: string; // For permission checking
   requiredRoles?: string[]; // Optional: specific roles that can see this
+  accountTypes?: Array<'PHARMACY' | 'WHOLESALER' | 'PLATFORM_ADMIN'>;
 }
 
 const navItems: NavItem[] = [
@@ -115,6 +138,146 @@ const navItems: NavItem[] = [
     group: 'system',
     resource: 'settings',
     requiredRoles: ['admin'],
+    accountTypes: ['PHARMACY', 'PLATFORM_ADMIN'],
+  },
+  // Pharmacy Marketplace
+  {
+    id: 'nav-marketplace',
+    label: 'Wholesale Marketplace',
+    href: '/marketplace',
+    icon: <ShoppingBag size={22} strokeWidth={2.5} />,
+    group: 'main',
+    resource: 'marketplace',
+    accountTypes: ['PHARMACY', 'PLATFORM_ADMIN'],
+  },
+  {
+    id: 'nav-marketplace-orders',
+    label: 'B2B Orders',
+    href: '/marketplace/orders',
+    icon: <ClipboardList size={22} strokeWidth={2.5} />,
+    group: 'main',
+    resource: 'marketplace',
+    accountTypes: ['PHARMACY', 'PLATFORM_ADMIN'],
+  },
+  // Platform Admin Wholesaler Management
+  {
+    id: 'nav-admin-wholesalers',
+    label: 'Wholesalers Admin',
+    href: '/admin/wholesalers',
+    icon: <ShieldCheck size={22} strokeWidth={2.5} />,
+    group: 'system',
+    resource: 'admin_wholesalers',
+    requiredRoles: ['admin'],
+    accountTypes: ['PHARMACY', 'PLATFORM_ADMIN'],
+  },
+  // Wholesaler Portal Navigation
+  {
+    id: 'nav-w-dashboard',
+    label: 'Wholesaler Dashboard',
+    href: '/wholesaler/dashboard',
+    icon: <LayoutDashboard size={22} strokeWidth={2.5} />,
+    group: 'main',
+    resource: 'wholesaler_dashboard',
+    accountTypes: ['WHOLESALER'],
+  },
+  {
+    id: 'nav-w-catalog',
+    label: 'Catalog & Pricing',
+    href: '/wholesaler/catalog',
+    icon: <Pill size={22} strokeWidth={2.5} />,
+    group: 'main',
+    resource: 'wholesaler_catalog',
+    accountTypes: ['WHOLESALER'],
+  },
+  {
+    id: 'nav-w-inventory',
+    label: 'Warehouse Inventory',
+    href: '/wholesaler/inventory',
+    icon: <Warehouse size={22} strokeWidth={2.5} />,
+    group: 'main',
+    resource: 'wholesaler_inventory',
+    accountTypes: ['WHOLESALER'],
+  },
+  {
+    id: 'nav-w-customers',
+    label: 'Pharmacy Customers',
+    href: '/wholesaler/customers',
+    icon: <Users size={22} strokeWidth={2.5} />,
+    group: 'main',
+    resource: 'wholesaler_customers',
+    accountTypes: ['WHOLESALER'],
+  },
+  {
+    id: 'nav-w-orders',
+    label: 'Wholesale Orders',
+    href: '/wholesaler/orders',
+    icon: <ShoppingCart size={22} strokeWidth={2.5} />,
+    group: 'main',
+    resource: 'wholesaler_orders',
+    accountTypes: ['WHOLESALER'],
+  },
+  {
+    id: 'nav-w-purchasing',
+    label: 'Purchasing & Suppliers',
+    href: '/wholesaler/purchasing',
+    icon: <Package size={22} strokeWidth={2.5} />,
+    group: 'main',
+    resource: 'wholesaler_purchases',
+    accountTypes: ['WHOLESALER'],
+  },
+  {
+    id: 'nav-w-deliveries',
+    label: 'Deliveries',
+    href: '/wholesaler/deliveries',
+    icon: <Truck size={22} strokeWidth={2.5} />,
+    group: 'main',
+    resource: 'wholesaler_deliveries',
+    accountTypes: ['WHOLESALER'],
+  },
+  {
+    id: 'nav-w-finance',
+    label: 'Finance & Payments',
+    href: '/wholesaler/finance',
+    icon: <Wallet size={22} strokeWidth={2.5} />,
+    group: 'main',
+    resource: 'wholesaler_finance',
+    accountTypes: ['WHOLESALER'],
+  },
+  {
+    id: 'nav-w-returns',
+    label: 'Returns & Expiry',
+    href: '/wholesaler/returns',
+    icon: <RotateCcw size={22} strokeWidth={2.5} />,
+    group: 'main',
+    resource: 'wholesaler_returns',
+    accountTypes: ['WHOLESALER'],
+  },
+  {
+    id: 'nav-w-reports',
+    label: 'Wholesale Reports',
+    href: '/wholesaler/reports',
+    icon: <BarChart3 size={22} strokeWidth={2.5} />,
+    group: 'analytics',
+    resource: 'wholesaler_reports',
+    accountTypes: ['WHOLESALER'],
+  },
+  {
+    id: 'nav-w-staff',
+    label: 'Wholesaler Staff',
+    href: '/wholesaler/staff',
+    icon: <UserCog size={22} strokeWidth={2.5} />,
+    group: 'system',
+    resource: 'wholesaler_staff',
+    accountTypes: ['WHOLESALER'],
+  },
+  {
+    id: 'nav-w-profile',
+    label: 'Business Profile',
+    href: '/wholesaler/profile',
+    icon: <Building2 size={22} strokeWidth={2.5} />,
+    group: 'system',
+    resource: 'wholesaler_profile',
+    accountTypes: ['WHOLESALER'],
   },
 ];
 
@@ -136,11 +299,14 @@ const Sidebar = memo(function Sidebar({ collapsed, mobileOpen = false, onToggle 
   const [mounted, setMounted] = useState(false);
   const [isDark, setIsDark] = useState(false);
 
+  const [accountType, setAccountType] = useState<'PHARMACY' | 'WHOLESALER' | 'PLATFORM_ADMIN'>('PHARMACY');
+
   useEffect(() => {
     setMounted(true);
     
     const role = getUserRole();
     setUserRole(role);
+    setAccountType(getUserAccountType());
 
     // Get user info from localStorage - only on client
     if (typeof window !== 'undefined') {
@@ -182,14 +348,18 @@ const Sidebar = memo(function Sidebar({ collapsed, mobileOpen = false, onToggle 
     router.push('/login');
   };
 
-  // Filter nav items based on user role
+  // Filter nav items based on user role & accountType
   const visibleNavItems = navItems.filter((item) => {
-    // Check if user has permission to read this resource
+    if (item.accountTypes && !item.accountTypes.includes(accountType)) {
+      return false;
+    }
+    if (!item.accountTypes && accountType === 'WHOLESALER' && item.resource !== 'notifications') {
+      return false;
+    }
     if (!canRead(userRole || '', item.resource as any)) {
       return false;
     }
 
-    // Check if specific roles are required
     if (item.requiredRoles && userRole) {
       return item.requiredRoles.includes(userRole);
     }

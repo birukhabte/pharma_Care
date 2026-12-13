@@ -22,12 +22,37 @@ const userSchema = new mongoose.Schema({
   },
   pharmacyName: {
     type: String,
-    required: true
+    required: function () {
+      return this.accountType !== 'WHOLESALER';
+    },
+    default: ''
+  },
+  accountType: {
+    type: String,
+    enum: ['PHARMACY', 'WHOLESALER', 'PLATFORM_ADMIN'],
+    default: 'PHARMACY'
+  },
+  wholesalerId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Wholesaler',
+    default: null
   },
   role: {
     type: String,
     required: true,
-    enum: ['pharmacist', 'inventory_manager', 'admin', 'cashier', 'accountant']
+    enum: [
+      'pharmacist',
+      'inventory_manager',
+      'admin',
+      'cashier',
+      'accountant',
+      'wholesaler_owner',
+      'warehouse_manager',
+      'inventory_officer',
+      'sales_officer',
+      'order_manager',
+      'delivery_manager'
+    ]
   },
   status: {
     type: String,

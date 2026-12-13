@@ -3,7 +3,10 @@ import type { NextRequest } from 'next/server';
 
 export function proxy(request: NextRequest) {
   const token = request.cookies.get('auth_token')?.value;
-  const isAuthPage = request.nextUrl.pathname === '/login' || request.nextUrl.pathname === '/sign-up-login-screen';
+  const isAuthPage =
+    request.nextUrl.pathname === '/login' ||
+    request.nextUrl.pathname === '/sign-up-login-screen' ||
+    request.nextUrl.pathname === '/wholesaler/register';
   const isPublicPage = request.nextUrl.pathname === '/' || isAuthPage;
 
   if (!token && !isPublicPage) {

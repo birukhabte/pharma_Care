@@ -49,8 +49,23 @@ router.post(
       user.lastLogin = new Date();
       await user.save();
 
+      let wholesalerInfo = null;
+      if (user.accountType === 'WHOLESALER' && user.wholesalerId) {
+        const Wholesaler = require('../models/Wholesaler');
+        wholesalerInfo = await Wholesaler.findById(user.wholesalerId)
+          .select('businessName status rejectionReason suspensionReason')
+          .lean();
+      }
+
       const token = jwt.sign(
-        { id: user._id, email: user.email, role: user.role, fullName: user.fullName },
+        {
+          id: user._id,
+          email: user.email,
+          role: user.role,
+          fullName: user.fullName,
+          accountType: user.accountType || 'PHARMACY',
+          wholesalerId: user.wholesalerId ? String(user.wholesalerId) : null
+        },
         process.env.JWT_SECRET,
         { expiresIn: '30d' }
       );
@@ -64,7 +79,11 @@ router.post(
           email: user.email,
           fullName: user.fullName,
           role: user.role,
-          pharmacyName: user.pharmacyName
+          pharmacyName: user.pharmacyName,
+          accountType: user.accountType || 'PHARMACY',
+          wholesalerId: user.wholesalerId ? String(user.wholesalerId) : null,
+          wholesalerStatus: wholesalerInfo?.status || null,
+          wholesalerName: wholesalerInfo?.businessName || null
         }
       });
     } catch (error) {

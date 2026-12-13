@@ -4,7 +4,7 @@ import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
-import { canRead, getUserRole, Resource } from '@/lib/permissions';
+import { canRead, getUserRole, getUserAccountType, getWholesalerStatus, Resource } from '@/lib/permissions';
 
 const ROUTE_GUARDS: Array<{ prefix: string; resource: Resource; roles?: string[] }> = [
   { prefix: '/sales', resource: 'sales', roles: ['admin', 'pharmacist', 'cashier'] },
@@ -17,9 +17,23 @@ const ROUTE_GUARDS: Array<{ prefix: string; resource: Resource; roles?: string[]
   { prefix: '/settings', resource: 'settings', roles: ['admin'] },
   { prefix: '/medicine-management', resource: 'medicines' },
   { prefix: '/customers', resource: 'customers' },
+  { prefix: '/marketplace', resource: 'marketplace' },
+  { prefix: '/admin/wholesalers', resource: 'admin_wholesalers', roles: ['admin'] },
+  { prefix: '/wholesaler/dashboard', resource: 'wholesaler_dashboard' },
+  { prefix: '/wholesaler/profile', resource: 'wholesaler_profile' },
+  { prefix: '/wholesaler/catalog', resource: 'wholesaler_catalog' },
+  { prefix: '/wholesaler/inventory', resource: 'wholesaler_inventory' },
+  { prefix: '/wholesaler/customers', resource: 'wholesaler_customers' },
+  { prefix: '/wholesaler/orders', resource: 'wholesaler_orders' },
+  { prefix: '/wholesaler/purchasing', resource: 'wholesaler_purchases' },
+  { prefix: '/wholesaler/deliveries', resource: 'wholesaler_deliveries' },
+  { prefix: '/wholesaler/finance', resource: 'wholesaler_finance' },
+  { prefix: '/wholesaler/returns', resource: 'wholesaler_returns' },
+  { prefix: '/wholesaler/reports', resource: 'wholesaler_reports' },
+  { prefix: '/wholesaler/staff', resource: 'wholesaler_staff' },
 ];
 
-const PUBLIC_PATHS = ['/', '/login', '/sign-up-login-screen'];
+const PUBLIC_PATHS = ['/', '/login', '/sign-up-login-screen', '/wholesaler/register'];
 
 export default function PersistentShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -57,6 +71,8 @@ export default function PersistentShell({ children }: { children: React.ReactNod
   }, [mobileOpen]);
 
   const role = mounted ? getUserRole() : null;
+  const accountType = mounted ? getUserAccountType() : 'PHARMACY';
+  const wholesalerStatus = mounted ? getWholesalerStatus() : null;
 
   const isAllowed = useMemo(() => {
     if (isPublicRoute || !mounted) return true;
@@ -74,10 +90,14 @@ export default function PersistentShell({ children }: { children: React.ReactNod
       router.replace('/login');
       return;
     }
-    if (!isAllowed) {
-      router.replace('/dashboard');
+    if (accountType === 'WHOLESALER' && wholesalerStatus && wholesalerStatus !== 'APPROVED' && pathname.startsWith('/wholesaler/') && !pathname.startsWith('/wholesaler/profile')) {
+      router.replace('/wholesaler/profile');
+      return;
     }
-  }, [mounted, isPublicRoute, role, isAllowed, router]);
+    if (!isAllowed) {
+      router.replace(accountType === 'WHOLESALER' ? (wholesalerStatus === 'APPROVED' ? '/wholesaler/dashboard' : '/wholesaler/profile') : '/dashboard');
+    }
+  }, [mounted, isPublicRoute, role, accountType, wholesalerStatus, pathname, isAllowed, router]);
 
   const handleToggleCollapse = useCallback(() => {
     setCollapsed((prev) => !prev);

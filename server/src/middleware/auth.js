@@ -10,7 +10,9 @@ const authMiddleware = async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(decoded.id).select('role status fullName email').lean();
+    const user = await User.findById(decoded.id)
+      .select('role status fullName email accountType wholesalerId pharmacyName')
+      .lean();
     if (!user || user.status !== 'active') {
       return res.status(401).json({ error: 'Account is inactive or no longer exists.' });
     }
@@ -18,7 +20,10 @@ const authMiddleware = async (req, res, next) => {
       id: decoded.id,
       email: user.email,
       role: user.role,
-      fullName: user.fullName
+      fullName: user.fullName,
+      accountType: user.accountType || 'PHARMACY',
+      wholesalerId: user.wholesalerId ? String(user.wholesalerId) : null,
+      pharmacyName: user.pharmacyName || ''
     };
     next();
   } catch (error) {
